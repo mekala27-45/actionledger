@@ -1,0 +1,15 @@
+{
+  "name": "actionledger",
+  "version": "0.1.0",
+  "description": "Meeting notes and action item generator in TypeScript with decision extraction, owner and due date resolution, conflict detection, and approval gated follow up drafts.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "demo": "node src/cli.ts demo",
+    "eval": "node src/cli.ts eval",
+    "test": "node --test"
+  }
+}
