@@ -1,0 +1,14 @@
+Title: Weekly platform sync
+Date: 2026-12-15
+Attendees: Priya Nair, Marcus Lee, Elena Brooks, Alex Chen, Alex Rivera
+
+[00:01] Priya Nair: We decided to freeze schema changes until January.
+[00:03] Priya Nair: Priya will send the migration report by Friday.
+[00:05] Marcus Lee: I will draft the rollback plan by tomorrow.
+[00:07] Priya Nair: Can Elena handle the vendor call by Thursday?
+[00:09] Elena Brooks: Someone should rotate the staging credentials by Wednesday.
+[00:11] Marcus Lee: We could revisit pricing next quarter.
+[00:12] Priya Nair: We agreed to keep the current database through March.
+[00:14] Elena Brooks: Marcus will send the migration report by Monday.
+[00:15] Marcus Lee: Alex will update the onboarding doc by Friday.
+[00:16] Priya Nair: Priya will send the migration report by Friday.
