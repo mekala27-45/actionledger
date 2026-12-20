@@ -1,0 +1,34 @@
+# Meeting review
+
+Open [ActionLedger](https://mekala27-45.github.io/actionledger/) or save `docs/index.html` and use it offline. The file contains the sample meeting, styles, TypeScript extraction logic and the review controls. No remote resources or mail transport are used.
+
+## Walk through the sample
+
+1. Compare lines 6, 12 and 14. Two mentions agree on Priya and Friday. A third says Marcus and Monday. Choose Priya or keep both as separate tasks.
+2. Choose **Next open**. Assign the rotation to Marcus, save, and move to the next open item. Pick Alex Chen from the roster and save.
+3. Open **Review drafts**. Expand each recipient to check their tasks, deadlines, citations and decisions. With Priya selected in step 1 there are five tasks in four drafts.
+4. Enter a reviewer name and approve. Download the draft text or the JSON review record. Undo an edit and verify that approval clears.
+
+Select a numbered passage to open its action. Use J and K to move through the action index. The Decisions tab links back to the transcript. For an annotation with several action numbers, click again to cycle through them. On a phone, use **Read cited lines** to jump between the note and the source.
+
+## Review rules
+
+The transcript stays unchanged. Each group of connected conflicts must be resolved by retaining a single alternative or keeping all as separate tasks. An omitted alternative stays in the JSON audit with its source line numbers. Unresolved groups are excluded from previews. Every retained task needs an owner for approval. Dates are optional. Save changes before switching actions. Edits, a changed conflict choice or undo clear approval. Undo keeps up to 100 saved changes in the tab.
+
+A typed reviewer name records local sign-off. It provides no identity verification. The app cannot send a message. Closing or refreshing clears the session. Previously downloaded copies remain on disk.
+
+Use the **New transcript** dialog for plain English text in the [example format](review.txt). Include an ISO meeting date, a comma-separated attendee roster and one speaker turn per line. The browser limits input to 32,000 characters, 300 lines, 1,500 characters per turn, 400 sentences and 100 attendees. The parser relies on explicit commitment phrases. Task similarity can miss a paraphrase or join two different tasks. Check the source before approving.
+
+The input area shows the pasted text as entered. Rendered text and exports use the package's email, phone and link masking patterns. Names, business details and unrecognized formats may remain visible. Review before sharing.
+
+## Rebuild
+
+Use a current Node 22 or 24 release with TypeScript stripping. From the repository root run
+
+```sh
+node desk/build.mjs
+node desk/build.mjs --check
+node --test
+```
+
+The build wraps the named local modules in dependency order. No external packages are needed. Hosted tests also exercise the single HTML file in Chrome at 360 and 1,360 pixels.

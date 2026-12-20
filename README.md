@@ -2,7 +2,9 @@
 
 Meeting notes and action item generator in TypeScript. A transcript goes in, a ledger comes out: decisions, action items with owners and due dates, conflicts that need a human call, and follow up drafts that stay drafts until a person approves them. Every item cites the transcript lines it came from.
 
-Live demo: https://mekala27-45.github.io/actionledger/
+[Open the meeting review](https://mekala27-45.github.io/actionledger/) · [Offline use and review rules](desk/README.md)
+
+The sample assigns one migration report to Priya by Friday and to Marcus by Monday. Compare lines 6, 12 and 14, keep the right commitment and resolve the two open assignments. Preview each person’s follow-up before downloading the approved drafts. The browser runs the same extraction and reconciliation code as the CLI.
 
 ## Problem and user
 

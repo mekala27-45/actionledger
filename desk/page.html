@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>ActionLedger · Meeting review</title>
+<style>/* STYLE */</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg width="32" height="35" viewBox="0 0 32 35" aria-hidden="true"><path d="M4 3h19v29H4z M8 9h11M8 14h9M8 19h5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m12 21 5 5L30 9" fill="none" stroke="#c4421c" stroke-width="4"/></svg>ActionLedger</div>
+  <nav aria-label="Meeting"><button id="open">New transcript</button><button id="undo" disabled>Undo</button><button class="dark" id="drafts">Review drafts ↗</button></nav>
+</header>
+<main>
+  <section class="paper" aria-label="Meeting transcript">
+    <div class="eyebrow"><span id="kind">Sample meeting</span><span id="date"></span></div>
+    <h1 id="title"></h1>
+    <div id="participants"></div>
+    <div class="tabs">
+      <div><button id="full" aria-pressed="true">Transcript</button><button id="decisions" aria-pressed="false">Decisions</button></div>
+      <span id="mentions"></span>
+    </div>
+    <div id="transcript"></div>
+    <p class="note">Select a numbered passage to check its owner and date. Unmarked passages stay in the transcript.</p>
+  </section>
+  <aside id="review" aria-label="Review actions" tabindex="-1">
+    <div class="eyebrow"><span>Margin notes</span><span id="order"></span></div>
+    <div id="index" aria-label="Action index"></div>
+    <div id="item"></div>
+    <div id="message" role="status"></div>
+    <div id="paging"><button id="prev" aria-label="Previous action" title="Previous action (K)">←</button><button id="next" aria-label="Next action" title="Next action (J)">→</button><button id="pending" class="dark"></button></div>
+    <p class="note" id="hint">Use J and K to move between actions. Review names and dates against the transcript.</p>
+    <a id="toText" href="#transcript">Read cited lines ↑</a>
+  </aside>
+</main>
+<footer>Local session · Refreshing clears your changes. Common contact details are masked in previews. Check exports before sharing.</footer>
+<dialog id="entry" aria-labelledby="openTitle">
+  <form id="start">
+    <div class="eyebrow">New meeting<button type="button" data-close>Close ×</button></div>
+    <h2 id="openTitle">Read a transcript</h2>
+    <label for="input">Add a title, date, attendees and speaker turns. Use one line per turn.</label>
+    <textarea id="input" required spellcheck="false" autocomplete="off" rows="11" placeholder="Title: Launch review&#10;Date: 2026-12-15&#10;Attendees: Jo Park, Mina Lee&#10;&#10;[00:02] Jo Park: I will send the notes by Friday."></textarea>
+    <p class="note">Up to 32,000 characters and 300 lines. Opening a meeting replaces your current review. Pasted text stays in this tab.</p>
+    <p id="problem" role="alert"></p>
+    <div class="actions"><button type="button" id="sample">Load sample</button><button class="dark">Open meeting →</button></div>
+  </form>
+</dialog>
+<dialog id="outbox" aria-labelledby="outTitle">
+  <div class="eyebrow">Local preview<button data-close>Close ×</button></div>
+  <h2 id="outTitle">Follow-up drafts</h2>
+  <p id="notice"></p>
+  <div id="letters"></div>
+  <form id="sign">
+    <label for="name">Reviewer name</label>
+    <div class="actions"><input id="name" autocomplete="off" required maxlength="80"><button class="dark" id="approve">Approve all</button></div>
+  </form>
+  <div id="downloads" hidden><button id="save" class="dark">Download review JSON</button> <button id="saveText">Save drafts as text</button></div>
+  <p class="note">Includes attendee names and meeting details. No emails are sent. Editing or undoing a change clears approval.</p>
+</dialog>
+<noscript>Enable JavaScript for local transcript review.</noscript>
+<script>/* APP */</script>
+</body>
+</html>

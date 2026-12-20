@@ -1,703 +1,1923 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>actionledger live demo</title>
-<meta name="description" content="Meeting notes and action item generator in TypeScript with decision extraction, owner and due date resolution, conflict flags, and an approval gate.">
-<style>
-  :root{
-    --ink:#241423;
-    --muted:#6d5a68;
-    --paper:#fff9f2;
-    --card:#ffffff;
-    --line:#f0ddcf;
-    --plum:#3b1230;
-    --wine:#7c1d4e;
-    --ember:#d9532b;
-    --gold:#f2a93b;
-    --teal:#0e7c6b;
-    --teal-soft:#e2f4ef;
-    --rose-soft:#fde9ef;
-    --amber-soft:#fdf0d8;
-    --shadow:0 18px 40px rgba(59,18,48,.14);
-    --shadow-sm:0 8px 22px rgba(59,18,48,.10);
-    --radius:20px;
-  }
-  *{box-sizing:border-box}
-  html{scroll-behavior:smooth}
-  body{
-    margin:0;
-    font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-    background:
-      radial-gradient(900px 420px at 110% -80px, rgba(242,169,59,.28), transparent 60%),
-      radial-gradient(760px 380px at -10% 240px, rgba(217,83,43,.14), transparent 60%),
-      var(--paper);
-    color:var(--ink);
-    line-height:1.55;
-  }
-  a{color:var(--wine)}
-  :focus-visible{outline:3px solid var(--gold);outline-offset:3px;border-radius:8px}
-  .wrap{max-width:1120px;margin:0 auto;padding:0 20px 56px}
-
-  /* Hero */
-  .hero{
-    position:relative;overflow:hidden;
-    margin:22px auto 0;max-width:1120px;
-    border-radius:28px;color:#fff7ec;
-    background:linear-gradient(125deg,var(--plum) 0%,var(--wine) 46%,var(--ember) 82%,var(--gold) 130%);
-    background-size:180% 180%;
-    animation:heroShift 14s ease-in-out infinite alternate;
-    box-shadow:var(--shadow);
-    padding:44px 40px 78px;
-  }
-  @keyframes heroShift{from{background-position:0% 40%}to{background-position:100% 60%}}
-  .hero::before,.hero::after{
-    content:"";position:absolute;border-radius:50%;pointer-events:none;
-    background:radial-gradient(circle,rgba(255,255,255,.34),transparent 68%);
-  }
-  .hero::before{width:340px;height:340px;right:-90px;top:-150px;animation:floaty 9s ease-in-out infinite alternate}
-  .hero::after{width:220px;height:220px;left:38%;bottom:-150px;animation:floaty 11s ease-in-out infinite alternate-reverse}
-  @keyframes floaty{from{transform:translateY(0)}to{transform:translateY(26px)}}
-  .eyebrow{
-    display:inline-flex;align-items:center;gap:8px;
-    background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.34);
-    padding:6px 14px;border-radius:999px;font-size:.82rem;font-weight:700;
-    letter-spacing:.08em;text-transform:uppercase;backdrop-filter:blur(4px);
-  }
-  .eyebrow .dot{width:8px;height:8px;border-radius:50%;background:#7ee8c7;box-shadow:0 0 0 0 rgba(126,232,199,.7);animation:pulse 2.2s infinite}
-  @keyframes pulse{70%{box-shadow:0 0 0 9px rgba(126,232,199,0)}100%{box-shadow:0 0 0 0 rgba(126,232,199,0)}}
-  .hero h1{margin:18px 0 8px;font-size:clamp(2.4rem,6vw,4rem);line-height:1.02;letter-spacing:-.02em}
-  .hero .value{margin:0;max-width:640px;font-size:clamp(1.05rem,2.4vw,1.3rem);color:#ffe9d6}
-  .badges{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px;position:relative;z-index:1}
-  .badge{
-    background:rgba(36,20,35,.34);border:1px solid rgba(255,255,255,.30);
-    padding:7px 14px;border-radius:999px;font-size:.88rem;font-weight:600;
-  }
-
-  /* Stat cards overlapping hero */
-  .stats{
-    display:grid;grid-template-columns:repeat(4,1fr);gap:16px;
-    margin:-52px 0 26px;position:relative;z-index:2;
-  }
-  .stat{
-    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
-    box-shadow:var(--shadow-sm);padding:20px 22px;
-    transition:transform .25s ease,box-shadow .25s ease;
-  }
-  .stat:hover{transform:translateY(-4px);box-shadow:var(--shadow)}
-  .stat .num{font-size:2.1rem;font-weight:800;line-height:1;letter-spacing:-.02em}
-  .stat .lbl{margin-top:6px;color:var(--muted);font-size:.92rem;font-weight:600}
-  .stat.s1 .num{color:var(--wine)} .stat.s2 .num{color:var(--ember)}
-  .stat.s3 .num{color:#b97a12} .stat.s4 .num{color:var(--teal)}
-
-  /* Presets */
-  .presets{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:6px 0 22px}
-  .presets .cap{font-weight:800;margin-right:4px}
-  .preset{
-    appearance:none;border:2px solid var(--line);background:var(--card);color:var(--ink);
-    padding:10px 18px;border-radius:999px;font:inherit;font-weight:700;cursor:pointer;
-    transition:transform .18s ease,border-color .18s ease,background .18s ease,color .18s ease;
-  }
-  .preset:hover{transform:translateY(-2px);border-color:var(--gold)}
-  .preset:active{transform:translateY(0) scale(.98)}
-  .preset[aria-pressed="true"]{
-    background:linear-gradient(120deg,var(--wine),var(--ember));color:#fff7ec;border-color:transparent;
-    box-shadow:0 10px 24px rgba(217,83,43,.32);
-  }
-
-  /* Layout cards */
-  .grid{display:grid;grid-template-columns:1fr 1.25fr;gap:20px;align-items:start}
-  .card{
-    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
-    box-shadow:var(--shadow-sm);padding:24px;
-  }
-  .card h2{margin:0 0 4px;font-size:1.28rem;letter-spacing:-.01em}
-  .card .sub{margin:0 0 16px;color:var(--muted);font-size:.95rem}
-  .stack{display:grid;gap:20px}
-
-  /* Transcript */
-  .line{
-    display:flex;gap:12px;padding:10px 12px;border-radius:14px;
-    border:1px solid transparent;transition:background .25s ease,border-color .25s ease;
-  }
-  .line + .line{margin-top:4px}
-  .line .t{flex:0 0 46px;color:var(--muted);font-size:.82rem;font-weight:700;padding-top:2px;font-variant-numeric:tabular-nums}
-  .line .who{font-weight:800}
-  .line.hot{background:var(--amber-soft);border-color:var(--gold)}
-  .line.dim{opacity:.45}
-
-  /* Decisions */
-  .decision{
-    display:flex;gap:14px;padding:16px;border-radius:16px;
-    background:linear-gradient(120deg,var(--teal-soft),#f4fbf8);
-    border:1px solid #bfe6da;margin-bottom:12px;
-    transition:transform .2s ease;
-  }
-  .decision:hover{transform:translateX(4px)}
-  .decision .mark{
-    flex:0 0 34px;height:34px;border-radius:50%;display:grid;place-items:center;
-    background:var(--teal);color:#fff;font-weight:900;
-  }
-  .decision p{margin:0;font-weight:700}
-  .cite{
-    display:inline-block;margin-top:6px;font-size:.8rem;font-weight:700;color:var(--wine);
-    background:var(--rose-soft);border:1px solid #f5c6d4;border-radius:999px;padding:2px 10px;
-  }
-
-  /* Actions */
-  .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
-  .filter{
-    appearance:none;border:2px solid var(--line);background:#fff;color:var(--ink);
-    padding:7px 15px;border-radius:999px;font:inherit;font-size:.9rem;font-weight:700;cursor:pointer;
-    transition:all .18s ease;
-  }
-  .filter:hover{border-color:var(--gold);transform:translateY(-1px)}
-  .filter[aria-pressed="true"]{background:var(--plum);color:#fff7ec;border-color:var(--plum)}
-  .action{
-    width:100%;text-align:left;appearance:none;font:inherit;color:var(--ink);cursor:pointer;
-    display:flex;gap:14px;align-items:flex-start;
-    background:#fff;border:1.5px solid var(--line);border-radius:16px;
-    padding:16px;margin-bottom:12px;
-    transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease;
-    animation:rise .45s ease both;
-  }
-  @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
-  .action:hover{transform:translateY(-3px);box-shadow:var(--shadow-sm);border-color:var(--gold)}
-  .action.selected{border-color:var(--ember);box-shadow:0 12px 28px rgba(217,83,43,.20)}
-  .avatar{
-    flex:0 0 44px;height:44px;border-radius:50%;display:grid;place-items:center;
-    color:#fff;font-weight:800;font-size:.92rem;
-    background:linear-gradient(135deg,var(--wine),var(--ember));
-  }
-  .avatar.unknown{background:linear-gradient(135deg,#8a7a84,#b9a7b1)}
-  .action .task{font-weight:800;font-size:1.02rem}
-  .action .meta{color:var(--muted);font-size:.9rem;margin-top:2px}
-  .pills{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
-  .pill{font-size:.78rem;font-weight:800;border-radius:999px;padding:3px 11px;border:1px solid transparent}
-  .pill.due{background:var(--amber-soft);color:#8a5a08;border-color:#f0d9a8}
-  .pill.ready{background:var(--teal-soft);color:#08584a;border-color:#bfe6da}
-  .pill.conflict{background:var(--rose-soft);color:#8f123f;border-color:#f5c6d4}
-  .pill.warn{background:#fff3e0;color:#8a4b08;border-color:#f3d3a7}
-  .empty{padding:26px;text-align:center;color:var(--muted);border:1.5px dashed var(--line);border-radius:16px}
-
-  /* Conflict */
-  .conflict-card{
-    border-radius:var(--radius);padding:24px;color:#fff7ec;
-    background:linear-gradient(125deg,#4a0f2e,var(--wine) 60%,#a51c4f);
-    box-shadow:var(--shadow);
-  }
-  .conflict-card h2{margin:0 0 6px;font-size:1.28rem}
-  .conflict-card p{margin:0 0 16px;color:#ffd9e4}
-  .versus{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:stretch}
-  .side{
-    background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.28);
-    border-radius:16px;padding:16px;
-  }
-  .side .who{font-weight:900;font-size:1.05rem}
-  .side .when{color:#ffd9e4;font-size:.92rem}
-  .vs{display:grid;place-items:center;font-weight:900;color:var(--gold);font-size:1.1rem}
-  .resolve-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
-  .btn{
-    appearance:none;border:0;cursor:pointer;font:inherit;font-weight:800;
-    padding:12px 20px;border-radius:999px;
-    transition:transform .18s ease,box-shadow .18s ease,opacity .18s ease;
-  }
-  .btn:hover{transform:translateY(-2px)}
-  .btn:active{transform:scale(.98)}
-  .btn.gold{background:linear-gradient(120deg,var(--gold),var(--ember));color:#2b1206;box-shadow:0 12px 26px rgba(242,169,59,.35)}
-  .btn.ghost{background:transparent;color:#fff7ec;border:2px solid rgba(255,255,255,.5)}
-  .btn.teal{background:linear-gradient(120deg,var(--teal),#12a58c);color:#fff;box-shadow:0 12px 26px rgba(14,124,107,.30)}
-  .btn.plain{background:#fff;color:var(--plum);border:2px solid var(--line)}
-  .btn[disabled]{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
-  .resolved-note{
-    margin-top:16px;background:rgba(126,232,199,.16);border:1px solid rgba(126,232,199,.55);
-    border-radius:14px;padding:13px 16px;font-weight:700;color:#d9fff1;
-  }
-
-  /* Workload bars */
-  .bar-row{display:grid;grid-template-columns:118px 1fr 30px;gap:12px;align-items:center;margin-bottom:13px}
-  .bar-row .name{font-weight:700;font-size:.93rem}
-  .track{height:14px;border-radius:999px;background:#f6e7d8;overflow:hidden}
-  .fill{
-    height:100%;width:0;border-radius:999px;
-    background:linear-gradient(90deg,var(--wine),var(--ember),var(--gold));
-    transition:width .9s cubic-bezier(.22,1,.36,1);
-  }
-  .bar-row .count{font-weight:900;text-align:right}
-
-  /* Approval gate */
-  .gate-head{display:flex;flex-wrap:wrap;gap:14px;align-items:end;justify-content:space-between}
-  .approver label{display:block;font-size:.85rem;font-weight:800;color:var(--muted);margin-bottom:6px}
-  .approver input{
-    font:inherit;font-weight:700;color:var(--ink);
-    border:2px solid var(--line);border-radius:12px;padding:10px 14px;background:#fffdf9;
-    transition:border-color .18s ease;
-  }
-  .approver input:focus{border-color:var(--gold);outline:none;box-shadow:0 0 0 3px rgba(242,169,59,.30)}
-  .draft{
-    display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;
-    border:1.5px solid var(--line);border-radius:16px;padding:16px;margin-top:12px;background:#fff;
-    transition:border-color .25s ease,background .25s ease;
-  }
-  .draft.approved{border-color:#9fd8c9;background:#f4fbf8}
-  .draft .to{font-weight:900}
-  .draft .detail{color:var(--muted);font-size:.9rem}
-  .draft .controls{display:flex;gap:9px;flex-wrap:wrap}
-  .gate-note{margin-top:16px;color:var(--muted);font-size:.93rem}
-  .gate-note strong{color:var(--teal)}
-
-  /* How it works */
-  .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:20px}
-  .step{
-    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
-    padding:22px;box-shadow:var(--shadow-sm);transition:transform .22s ease;
-  }
-  .step:hover{transform:translateY(-4px)}
-  .step .n{
-    width:36px;height:36px;border-radius:12px;display:grid;place-items:center;font-weight:900;color:#fff;
-    background:linear-gradient(135deg,var(--wine),var(--ember));margin-bottom:12px;
-  }
-  .step h3{margin:0 0 6px;font-size:1.02rem}
-  .step p{margin:0;color:var(--muted);font-size:.93rem}
-
-  footer{
-    margin-top:34px;padding:26px;border-radius:var(--radius);
-    background:var(--plum);color:#f3d9e6;
-    display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;
-  }
-  footer a{color:var(--gold);font-weight:800;text-decoration:none}
-  footer a:hover{text-decoration:underline}
-  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-
-  @media (max-width:900px){
-    .stats{grid-template-columns:repeat(2,1fr)}
-    .grid{grid-template-columns:1fr}
-    .steps{grid-template-columns:repeat(2,1fr)}
-    .hero{padding:34px 24px 72px}
-  }
-  @media (max-width:540px){
-    .steps{grid-template-columns:1fr}
-    .versus{grid-template-columns:1fr}
-    .vs{padding:2px 0}
-    .bar-row{grid-template-columns:96px 1fr 26px}
-    .wrap{padding:0 14px 44px}
-    .hero{margin:14px 14px 0}
-  }
-  @media (prefers-reduced-motion:reduce){
-    *,*::before,*::after{animation:none !important;transition:none !important}
-    html{scroll-behavior:auto}
-  }
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>ActionLedger · Meeting review</title>
+<style>*{box-sizing:border-box}
+:root{--ink:#24211d;--pencil:#ac3517;--rule:#c8bdaa;--muted:#686052;--sheet:#fffdf6;--blue:#37385a;--dark:#212220}
+body{margin:0;color:var(--ink);background:#ebe6dc;font:15px/1.5 'Segoe UI',Arial,sans-serif;overflow-wrap:anywhere}
+button,input,select,textarea{font:inherit;color:inherit;max-width:100%;min-width:0}
+button{cursor:pointer;border:none;background:none;border-radius:3px;padding:9px 13px;font-size:14px;font-weight:600}
+button:hover:not(:disabled){background:#0000000d}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #8456b7;outline-offset:2px}
+button.dark{color:white;background:var(--dark)}
+button.dark:hover:not(:disabled){background:var(--pencil)}
+header,main,footer{max-width:1430px;margin:auto;width:94%}
+header,nav,.brand,.eyebrow,.tabs,.actions,#paging,#index,.turn,.tabs>div,.choice,.pair{display:flex;align-items:center}
+header,.eyebrow,.tabs,.actions,.choice{justify-content:space-between}
+header{padding:20px 0;gap:14px}
+.brand{font:bold 27px Georgia,serif;letter-spacing:-1.3px;gap:9px}
+nav{gap:9px}
+main{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(355px,1fr);align-items:start;box-shadow:0 6px 22px #463e2814;background:#f3eddf;border:1px solid #cec5b6}
+.paper{background:var(--sheet);padding:38px clamp(24px,4vw,70px);border-right:1px solid var(--rule);min-width:0;min-height:85vh}
+.eyebrow,#order,.loc,.rowstamp,#mentions,.badge,.marker,#index button{font:12px/1.4 'SFMono-Regular',Consolas,monospace;font-variant-numeric:tabular-nums}
+.eyebrow{text-transform:uppercase;letter-spacing:1.7px;border-top:2px solid;padding-top:12px;gap:8px;flex-wrap:wrap}
+#kind,.badge,#problem,#message{color:var(--pencil)}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{font-family:Georgia,'Times New Roman',serif;font-weight:400;line-height:1.06;letter-spacing:-.04em}
+h1{font-size:clamp(42px,4.5vw,76px);margin:24px 0 15px}
+h2{font-size:clamp(32px,3vw,45px);margin:12px 0 18px}
+#participants,.note,#mentions,footer{color:var(--muted)}
+#participants{font-size:14px}
+.tabs{gap:8px;margin:32px 0 8px;border-bottom:1px solid var(--rule);flex-wrap:wrap}
+.tabs>div{gap:24px}
+.tabs button{padding:9px 0;border-radius:0;border-bottom:3px solid transparent;color:var(--muted)}
+.tabs [aria-pressed="true"]{border-color:var(--pencil);color:var(--pencil)}
+.turn{width:100%;text-align:left;gap:18px;align-items:baseline;position:relative;padding:13px 8px;border-radius:2px;font-weight:400;scroll-margin:28px;border-left:3px solid transparent}
+.loc{color:var(--muted);min-width:44px;display:flex;flex-direction:column;gap:3px}
+.turn strong{display:block;font:600 13px/1.6 'Segoe UI',Arial,sans-serif;margin-bottom:4px}
+.turn .body{flex:1;min-width:0;font:19px/1.4 Georgia,serif}
+.turn.selected{background:#fff1cf;border-color:var(--pencil)}
+.selected .body span{text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:4px;text-decoration-color:#c25730}
+.turn.excluded .body span{text-decoration:line-through;text-decoration-color:var(--pencil)}
+.marker{color:var(--pencil);font-weight:bold;min-width:20px}
+.decided .marker{color:var(--blue)}
+#review{position:sticky;top:0;max-height:100vh;overflow:auto;padding:38px clamp(22px,2.7vw,48px) 30px;min-width:0}
+#review:before{content:"";position:absolute;inset:0 auto 0 7px;border-left:1px dashed #b8a98c}
+#review .eyebrow{color:var(--pencil)}
+#index{margin:26px 0;gap:9px;flex-wrap:wrap;max-height:105px;overflow:auto;padding:4px}
+#index button{background:transparent;border:1px solid #b8aa90;border-radius:50%;min-width:36px;height:36px;padding:4px;font-weight:bold}
+#index button.open{border-color:var(--pencil);color:var(--pencil);border-style:dashed}
+#index [aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:white}
+#index .open[aria-pressed="true"]{background:var(--pencil);color:white}
+.badge{letter-spacing:1.2px;text-transform:uppercase;font-weight:bold}
+.badge.ok{color:var(--blue)}
+#item>p{font-size:15px;margin:9px 0 15px}
+.choice{width:100%;padding:13px 15px;text-align:left;border:1px solid #bfb49f;background:#fffdf899;gap:10px;margin:8px 0}
+.choice[aria-pressed="true"]{outline:2px solid var(--blue);background:#e9e6f3}
+.choice b{display:block;font:normal 21px Georgia,serif;margin:4px 0}
+.rowstamp{color:var(--muted);display:block}
+#review .note,.note,footer{font-size:13px;line-height:1.5;margin-top:18px}
+#paging{border-top:1px solid #bbad94;margin-top:22px;padding-top:18px;gap:6px}
+#prev,#next{font-size:22px;border:1px solid #b7aa96;line-height:1}
+#pending{margin-left:auto}
+#message{font-size:14px;margin-top:10px}
+#message:empty{display:none}
+#toText{display:inline-block;margin-top:11px;color:var(--blue)}
+.edit{margin-top:14px;border-top:1px solid var(--rule);padding-top:14px}
+label{display:block;font-size:14px;font-weight:600;margin:12px 0 6px}
+input,select,textarea{padding:9px 10px;width:100%;font-size:16px;border:1px solid #aca28f;border-radius:3px;background:var(--sheet)}
+.pair{gap:8px;align-items:end;flex-wrap:wrap}
+.pair label{flex:1;min-width:145px}
+.pair input{margin-top:6px}
+.edit button{border:1px solid var(--blue);color:var(--blue);margin-bottom:6px;height:44px}
+footer{margin-bottom:32px}
+dialog{padding:30px;background:var(--sheet);color:var(--ink);border:none;width:min(630px,94vw);max-height:90vh;box-shadow:0 12px 65px #261d1638}
+dialog::backdrop{background:#201b16a8}
+dialog .eyebrow{padding-top:4px}
+dialog .eyebrow button{font:14px 'Segoe UI',Arial,sans-serif}
+dialog h2{margin:22px 0}
+textarea{margin-top:8px;font:14px/1.5 Consolas,monospace;resize:vertical}
+.actions,#downloads,#problem{margin-top:14px}
+.actions{gap:12px}
+.actions input{flex:1}
+#notice{background:#f6ecd7;padding:12px;margin:14px 0}
+details{border-bottom:1px solid var(--rule);padding:14px 0}
+summary{cursor:pointer;font-weight:600}
+pre{font:16px/1.45 Georgia,serif;white-space:pre-wrap}
+@media(max-width:850px){
+  main{grid-template-columns:100%}
+  #review{position:relative;max-height:none;grid-row:1;padding:26px}
+  .paper{border:0;border-top:1px solid var(--rule);padding:24px}
+  header{flex-wrap:wrap}
+  #index{margin:14px 0}
+  #hint{display:none}
+  .turn{gap:10px}
+}
+@media(max-width:540px){
+  header{padding:15px 0;gap:9px}
+  nav{width:100%;justify-content:space-between;gap:2px}
+  nav button,#pending{font-size:13px;padding:9px}
+  .paper,#review,dialog{padding:19px}
+  .eyebrow{letter-spacing:1px}
+  .tabs{display:block}
+  #mentions{display:block;margin:8px 0}
+  .turn{padding:10px 3px;gap:6px}
+  .turn .body{font-size:17px}
+  #index{gap:7px}
+  .choice{padding:10px}
+  #paging{margin-top:15px}
+  #prev,#next{padding:9px}
+  .actions{flex-wrap:wrap}
+}
 </style>
 </head>
 <body>
-
-<header class="hero">
-  <span class="eyebrow"><span class="dot" aria-hidden="true"></span>Live demo</span>
-  <h1>actionledger</h1>
-  <p class="value">A meeting transcript goes in. A ledger comes out: decisions, actions with owners and due dates, conflicts flagged for a human call, and follow up drafts that wait for approval.</p>
-  <div class="badges">
-    <span class="badge">TypeScript</span>
-    <span class="badge">Every item cited to its transcript line</span>
-    <span class="badge">49 tests</span>
-    <span class="badge">Evaluation metrics 1.000</span>
-  </div>
+<header>
+  <div class="brand"><svg width="32" height="35" viewBox="0 0 32 35" aria-hidden="true"><path d="M4 3h19v29H4z M8 9h11M8 14h9M8 19h5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m12 21 5 5L30 9" fill="none" stroke="#c4421c" stroke-width="4"/></svg>ActionLedger</div>
+  <nav aria-label="Meeting"><button id="open">New transcript</button><button id="undo" disabled>Undo</button><button class="dark" id="drafts">Review drafts ↗</button></nav>
 </header>
-
-<div class="wrap">
-  <section class="stats" aria-label="Ledger summary">
-    <div class="stat s1"><div class="num" id="statDecisions">2</div><div class="lbl">Decisions captured</div></div>
-    <div class="stat s2"><div class="num" id="statActions">6</div><div class="lbl">Action items</div></div>
-    <div class="stat s3"><div class="num" id="statConflicts">1</div><div class="lbl">Conflicts to resolve</div></div>
-    <div class="stat s4"><div class="num" id="statDrafts">4</div><div class="lbl">Drafts pending approval</div></div>
-  </section>
-
-  <div class="presets" role="group" aria-label="Sample meetings">
-    <span class="cap">Sample meeting</span>
-    <button type="button" class="preset" data-preset="sync" aria-pressed="true">Weekly platform sync</button>
-    <button type="button" class="preset" data-preset="onboarding" aria-pressed="false">Onboarding review</button>
-    <button type="button" class="preset" data-preset="clean" aria-pressed="false">Clean wrap up</button>
-  </div>
-
-  <p class="sr-only" aria-live="polite" id="announcer"></p>
-
-  <div class="grid">
-    <div class="stack">
-      <section class="card" aria-labelledby="transcriptTitle">
-        <h2 id="transcriptTitle">Transcript</h2>
-        <p class="sub" id="transcriptSub">Weekly platform sync, December 15, 2026. Select an action to see its source line.</p>
-        <div id="transcript"></div>
-      </section>
-
-      <section class="card" aria-labelledby="workloadTitle">
-        <h2 id="workloadTitle">Workload by owner</h2>
-        <p class="sub">Open actions per person. Unresolved items stay visible instead of landing on a guessed owner.</p>
-        <div id="workload"></div>
-      </section>
+<main>
+  <section class="paper" aria-label="Meeting transcript">
+    <div class="eyebrow"><span id="kind">Sample meeting</span><span id="date"></span></div>
+    <h1 id="title"></h1>
+    <div id="participants"></div>
+    <div class="tabs">
+      <div><button id="full" aria-pressed="true">Transcript</button><button id="decisions" aria-pressed="false">Decisions</button></div>
+      <span id="mentions"></span>
     </div>
-
-    <div class="stack">
-      <section class="card" aria-labelledby="decisionsTitle">
-        <h2 id="decisionsTitle">Decisions</h2>
-        <p class="sub">Explicit decision language only, each with its citation.</p>
-        <div id="decisions"></div>
-      </section>
-
-      <section class="card" aria-labelledby="actionsTitle">
-        <h2 id="actionsTitle">Action ledger</h2>
-        <p class="sub">Owners resolve against the attendee roster. Ambiguous and unassigned items are flagged, never guessed.</p>
-        <div class="filters" role="group" aria-label="Filter actions">
-          <button type="button" class="filter" data-filter="all" aria-pressed="true">All actions</button>
-          <button type="button" class="filter" data-filter="call" aria-pressed="false">Needs a human call</button>
-          <button type="button" class="filter" data-filter="ready" aria-pressed="false">Ready</button>
-        </div>
-        <div id="actions"></div>
-      </section>
-
-      <section class="conflict-card" id="conflictCard" aria-labelledby="conflictTitle" hidden>
-        <h2 id="conflictTitle">Conflict to resolve</h2>
-        <p id="conflictText"></p>
-        <div class="versus">
-          <div class="side"><div class="who" id="sideAName"></div><div class="when" id="sideAWhen"></div></div>
-          <div class="vs" aria-hidden="true">vs</div>
-          <div class="side"><div class="who" id="sideBName"></div><div class="when" id="sideBWhen"></div></div>
-        </div>
-        <div class="resolve-row" id="resolveRow"></div>
-        <div class="resolved-note" id="resolvedNote" hidden></div>
-      </section>
-    </div>
-  </div>
-
-  <section class="card" style="margin-top:20px" aria-labelledby="gateTitle">
-    <div class="gate-head">
-      <div>
-        <h2 id="gateTitle">Follow up drafts and the approval gate</h2>
-        <p class="sub" style="margin-bottom:0">Drafts group actions by owner. Nothing sends without a named approver, and this page has no mail transport at all.</p>
-      </div>
-      <div class="approver">
-        <label for="approverName">Approver name</label>
-        <input id="approverName" type="text" value="Priya Nair" autocomplete="off">
-      </div>
-    </div>
-    <div id="drafts"></div>
-    <p class="gate-note" id="gateNote"><strong>Gate held.</strong> Every draft is pending approval, so every send button stays locked.</p>
+    <div id="transcript"></div>
+    <p class="note">Select a numbered passage to check its owner and date. Unmarked passages stay in the transcript.</p>
   </section>
+  <aside id="review" aria-label="Review actions" tabindex="-1">
+    <div class="eyebrow"><span>Margin notes</span><span id="order"></span></div>
+    <div id="index" aria-label="Action index"></div>
+    <div id="item"></div>
+    <div id="message" role="status"></div>
+    <div id="paging"><button id="prev" aria-label="Previous action" title="Previous action (K)">←</button><button id="next" aria-label="Next action" title="Next action (J)">→</button><button id="pending" class="dark"></button></div>
+    <p class="note" id="hint">Use J and K to move between actions. Review names and dates against the transcript.</p>
+    <a id="toText" href="#transcript">Read cited lines ↑</a>
+  </aside>
+</main>
+<footer>Local session · Refreshing clears your changes. Common contact details are masked in previews. Check exports before sharing.</footer>
+<dialog id="entry" aria-labelledby="openTitle">
+  <form id="start">
+    <div class="eyebrow">New meeting<button type="button" data-close>Close ×</button></div>
+    <h2 id="openTitle">Read a transcript</h2>
+    <label for="input">Add a title, date, attendees and speaker turns. Use one line per turn.</label>
+    <textarea id="input" required spellcheck="false" autocomplete="off" rows="11" placeholder="Title: Launch review&#10;Date: 2026-12-15&#10;Attendees: Jo Park, Mina Lee&#10;&#10;[00:02] Jo Park: I will send the notes by Friday."></textarea>
+    <p class="note">Up to 32,000 characters and 300 lines. Opening a meeting replaces your current review. Pasted text stays in this tab.</p>
+    <p id="problem" role="alert"></p>
+    <div class="actions"><button type="button" id="sample">Load sample</button><button class="dark">Open meeting →</button></div>
+  </form>
+</dialog>
+<dialog id="outbox" aria-labelledby="outTitle">
+  <div class="eyebrow">Local preview<button data-close>Close ×</button></div>
+  <h2 id="outTitle">Follow-up drafts</h2>
+  <p id="notice"></p>
+  <div id="letters"></div>
+  <form id="sign">
+    <label for="name">Reviewer name</label>
+    <div class="actions"><input id="name" autocomplete="off" required maxlength="80"><button class="dark" id="approve">Approve all</button></div>
+  </form>
+  <div id="downloads" hidden><button id="save" class="dark">Download review JSON</button> <button id="saveText">Save drafts as text</button></div>
+  <p class="note">Includes attendee names and meeting details. No emails are sent. Editing or undoing a change clears approval.</p>
+</dialog>
+<noscript>Enable JavaScript for local transcript review.</noscript>
+<script>(()=>{ 'use strict';
+const modules = Object.create(null);
+modules.models = (()=>{
+// Core data model for actionledger.
+//
+// A meeting transcript goes in. A ledger comes out: decisions, action
+// items with owners and due dates, conflicts that need a human call, and
+// follow up drafts that stay drafts until a person approves them.
+// Every extracted item carries the transcript lines it came from, so a
+// reader can always check the source instead of trusting the summary.
 
-  <section class="steps" aria-label="How it works">
-    <div class="step"><div class="n">1</div><h3>Parse the transcript</h3><p>Headers, speakers, timestamps, and line numbers stay attached to every sentence.</p></div>
-    <div class="step"><div class="n">2</div><h3>Extract commitments</h3><p>Only explicit decision and commitment language becomes a ledger item. Hypotheticals do not.</p></div>
-    <div class="step"><div class="n">3</div><h3>Resolve and reconcile</h3><p>Owners match the roster, relative dates resolve against the meeting date, restatements fold, disagreements surface as conflicts.</p></div>
-    <div class="step"><div class="n">4</div><h3>Draft, then approve</h3><p>Follow ups group by owner and wait as drafts until a named person approves them.</p></div>
-  </section>
 
-  <footer>
-    <span>actionledger. Meeting notes with receipts.</span>
-    <a href="https://github.com/mekala27-45/actionledger">View the repository on GitHub</a>
-  </footer>
-</div>
 
-<script>
-"use strict";
 
-var MEETINGS = {
-  sync: {
-    sub: "Weekly platform sync, December 15, 2026. Select an action to see its source line.",
-    lines: [
-      { n: 5,  t: "00:01", who: "Priya Nair",   text: "We decided to freeze schema changes until January." },
-      { n: 6,  t: "00:03", who: "Priya Nair",   text: "Priya will send the migration report by Friday." },
-      { n: 7,  t: "00:05", who: "Marcus Lee",   text: "I will draft the rollback plan by tomorrow." },
-      { n: 8,  t: "00:07", who: "Priya Nair",   text: "Can Elena handle the vendor call by Thursday?" },
-      { n: 9,  t: "00:09", who: "Marcus Lee",   text: "Alex will update the onboarding doc by Friday." },
-      { n: 10, t: "00:11", who: "Elena Brooks", text: "Someone should rotate the staging credentials by Wednesday." },
-      { n: 12, t: "00:14", who: "Marcus Lee",   text: "I will draft the rollback plan by tomorrow, to confirm." },
-      { n: 13, t: "00:16", who: "Elena Brooks", text: "Marcus will send the migration report by next Monday." },
-      { n: 14, t: "00:18", who: "Priya Nair",   text: "We agreed to keep the current database through March." }
-    ],
-    decisions: [
-      { text: "Freeze schema changes until January", cite: "L5, 00:01, Priya Nair" },
-      { text: "Keep the current database through March", cite: "L14, 00:18, Priya Nair" }
-    ],
-    actions: [
-      { id: "a1", task: "Send the migration report", owner: "Priya Nair", due: "Fri, Dec 18", status: "conflict", flag: "In conflict", lines: [6] },
-      { id: "a2", task: "Draft the rollback plan", owner: "Marcus Lee", due: "Tue, Dec 16", status: "ready", flag: "Restated once, folded", lines: [7, 12] },
-      { id: "a3", task: "Handle the vendor call", owner: "Elena Brooks", due: "Thu, Dec 17", status: "call", flag: "Assignment request, acceptance not recorded", lines: [8] },
-      { id: "a4", task: "Update the onboarding doc", owner: "Ambiguous owner", due: "Fri, Dec 18", status: "call", flag: "Alex Chen or Alex Rivera", lines: [9], unknown: true },
-      { id: "a5", task: "Rotate the staging credentials", owner: "Unassigned", due: "Wed, Dec 16", status: "call", flag: "No owner named", lines: [10], unknown: true },
-      { id: "a7", task: "Send the migration report", owner: "Marcus Lee", due: "Mon, Dec 21", status: "conflict", flag: "In conflict", lines: [13] }
-    ],
-    conflict: {
-      text: "The same task was given to two owners with two due dates. Both versions stay in the ledger until a person picks one. Picking silently is how work gets dropped.",
-      a: { name: "Priya Nair", when: "Due Fri, Dec 18. Said at L6, 00:03." },
-      b: { name: "Marcus Lee", when: "Due Mon, Dec 21. Said at L13, 00:16." },
-      keepA: "a1", keepB: "a7"
-    },
-    drafts: [
-      { to: "Elena Brooks", detail: "1 action, plus meeting decisions for context" },
-      { to: "Marcus Lee", detail: "2 actions, plus meeting decisions for context" },
-      { to: "Priya Nair", detail: "1 action, plus meeting decisions for context" },
-      { to: "Unassigned bucket", detail: "2 actions waiting on an owner" }
-    ]
-  },
-  onboarding: {
-    sub: "Onboarding review, December 16, 2026. Two attendees share the first name Alex.",
-    lines: [
-      { n: 5, t: "00:02", who: "Sam Ortiz",   text: "We agreed to move standup to nine thirty." },
-      { n: 6, t: "00:04", who: "Sam Ortiz",   text: "Alex will update the onboarding doc by Friday." },
-      { n: 7, t: "00:06", who: "Alex Chen",   text: "Sam will book the training room by tomorrow." },
-      { n: 8, t: "00:08", who: "Alex Rivera", text: "I will draft the buddy program outline by Monday." }
-    ],
-    decisions: [
-      { text: "Move standup to nine thirty", cite: "L5, 00:02, Sam Ortiz" }
-    ],
-    actions: [
-      { id: "a1", task: "Update the onboarding doc", owner: "Ambiguous owner", due: "Fri, Dec 18", status: "call", flag: "Alex Chen or Alex Rivera", lines: [6], unknown: true },
-      { id: "a2", task: "Book the training room", owner: "Sam Ortiz", due: "Thu, Dec 17", status: "ready", flag: "Owner confirmed on roster", lines: [7] },
-      { id: "a3", task: "Draft the buddy program outline", owner: "Alex Rivera", due: "Mon, Dec 21", status: "ready", flag: "Speaker owns it", lines: [8] }
-    ],
-    conflict: null,
-    drafts: [
-      { to: "Alex Rivera", detail: "1 action, plus meeting decisions for context" },
-      { to: "Sam Ortiz", detail: "1 action, plus meeting decisions for context" },
-      { to: "Unassigned bucket", detail: "1 action waiting on an owner" }
-    ]
-  },
-  clean: {
-    sub: "Release wrap up, December 17, 2026. Every commitment is explicit and owned.",
-    lines: [
-      { n: 5, t: "00:01", who: "Priya Nair",   text: "We decided to ship the release on Tuesday." },
-      { n: 6, t: "00:03", who: "Marcus Lee",   text: "I will tag the release build by Monday." },
-      { n: 7, t: "00:05", who: "Elena Brooks", text: "Elena will publish the release notes by Tuesday." },
-      { n: 8, t: "00:07", who: "Priya Nair",   text: "Priya will notify support by Wednesday." }
-    ],
-    decisions: [
-      { text: "Ship the release on Tuesday", cite: "L5, 00:01, Priya Nair" }
-    ],
-    actions: [
-      { id: "a1", task: "Tag the release build", owner: "Marcus Lee", due: "Mon, Dec 21", status: "ready", flag: "Owner confirmed on roster", lines: [6] },
-      { id: "a2", task: "Publish the release notes", owner: "Elena Brooks", due: "Tue, Dec 22", status: "ready", flag: "Owner confirmed on roster", lines: [7] },
-      { id: "a3", task: "Notify support", owner: "Priya Nair", due: "Wed, Dec 23", status: "ready", flag: "Owner confirmed on roster", lines: [8] }
-    ],
-    conflict: null,
-    drafts: [
-      { to: "Elena Brooks", detail: "1 action, plus meeting decisions for context" },
-      { to: "Marcus Lee", detail: "1 action, plus meeting decisions for context" },
-      { to: "Priya Nair", detail: "1 action, plus meeting decisions for context" }
-    ]
-  }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+function citationFor(line                )           {
+  const excerpt =
+    line.text.length > 140 ? line.text.slice(0, 137).trimEnd() + "..." : line.text;
+  return {
+    lineNumber: line.lineNumber,
+    speaker: line.speaker,
+    timestamp: line.timestamp,
+    excerpt,
+  };
+}
+
+function formatCitation(citation          )         {
+  const parts = [`L${citation.lineNumber}`];
+  if (citation.timestamp) parts.push(citation.timestamp);
+  if (citation.speaker) parts.push(citation.speaker);
+  return `[${parts.join(", ")}]`;
+}
+
+return {citationFor, formatCitation};
+})();
+modules.privacy = (()=>{
+// Privacy helpers.
+//
+// Transcripts routinely contain email addresses, phone numbers, and
+// meeting links that do not belong in a shared summary. Redaction runs
+// over every rendered summary and draft by default. The ledger keeps
+// citations as line numbers plus short excerpts, and excerpts pass
+// through the same redaction before display.
+//
+// Nothing in this package makes a network call, writes outside a path
+// the caller chose, or sends a draft. See docs/privacy.md.
+
+const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+// North American style numbers with separators, plus international
+// numbers starting with a plus and country code.
+const PHONE_RE =
+  /(?:\+\d{1,3}[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]\d{3}[\s.-]\d{4}\b/g;
+const URL_RE = /https?:\/\/[^\s)]+/g;
+
+function redact(text        )         {
+  return text
+    .replace(EMAIL_RE, "[email redacted]")
+    .replace(PHONE_RE, "[phone redacted]")
+    .replace(URL_RE, "[link redacted]");
+}
+
+function containsContactDetail(text        )          {
+  EMAIL_RE.lastIndex = 0;
+  PHONE_RE.lastIndex = 0;
+  return EMAIL_RE.test(text) || PHONE_RE.test(text);
+}
+
+return {redact, containsContactDetail};
+})();
+modules.dates = (()=>{
+// Due date resolution against the meeting date.
+//
+// Rules, stated once so behavior is predictable and testable:
+// - "by Friday" means the coming Friday. Said on a Friday, it means that
+//   same Friday, because people rarely mean a week out with a bare weekday.
+// - "by next Friday" means the Friday of next week when said early in the
+//   week, and in general the first Friday at least 4 days out. Said on a
+//   Friday, "next Friday" is 7 days out, never today.
+// - "end of week" and "EOW" mean the Friday of the meeting week. Said on
+//   a weekend, they mean the coming Friday.
+// - "end of day" and "EOD" mean the meeting date itself.
+// - "next week" means the Monday of next week.
+// - "in N days" and "in N weeks" count calendar days from the meeting.
+// - Explicit dates ("2026-12-20", "December 20", "Dec 20, 2026") win over
+//   every relative phrase in the same sentence.
+// - A month and day with no year uses the meeting year, rolling to the
+//   next year when that date is already well past (more than 30 days
+//   before the meeting), which matches how people talk in December.
+//
+// All math runs in UTC on calendar dates. A due date is a day, not an
+// instant, so time zones never shift it.
+
+
+
+const WEEKDAYS                         = {
+  sunday: 0,
+  monday: 1,
+  tuesday: 2,
+  wednesday: 3,
+  thursday: 4,
+  friday: 5,
+  saturday: 6,
 };
 
-var state = { preset: "sync", filter: "all", selected: null, resolvedKeep: null, approved: {}, handed: {} };
+const MONTHS                         = {
+  january: 0,
+  jan: 0,
+  february: 1,
+  feb: 1,
+  march: 2,
+  mar: 2,
+  april: 3,
+  apr: 3,
+  may: 4,
+  june: 5,
+  jun: 5,
+  july: 6,
+  jul: 6,
+  august: 7,
+  aug: 7,
+  september: 8,
+  sep: 8,
+  sept: 8,
+  october: 9,
+  oct: 9,
+  november: 10,
+  nov: 10,
+  december: 11,
+  dec: 11,
+};
 
-function el(id) { return document.getElementById(id); }
-function esc(s) {
-  return String(s).replace(/[&<>"']/g, function (c) {
-    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-  });
-}
-function initials(name) {
-  if (name === "Ambiguous owner" || name === "Unassigned") return "?";
-  return name.split(" ").map(function (p) { return p[0]; }).join("").slice(0, 2).toUpperCase();
-}
-function announce(msg) { el("announcer").textContent = msg; }
+const NUMBER_WORDS                         = {
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  a: 1,
+  an: 1,
+};
 
-function currentActions() {
-  var m = MEETINGS[state.preset];
-  return m.actions.filter(function (a) {
-    if (state.resolvedKeep && a.status === "conflict" && a.id !== state.resolvedKeep) return false;
-    return true;
-  }).map(function (a) {
-    if (state.resolvedKeep && a.id === state.resolvedKeep) {
-      var copy = {}; for (var k in a) copy[k] = a[k];
-      copy.status = "ready"; copy.flag = "Conflict resolved by a person";
-      return copy;
+function parseIsoDate(iso        )              {
+  const match = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return null;
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  if (
+    date.getUTCFullYear() !== Number(match[1]) ||
+    date.getUTCMonth() !== Number(match[2]) - 1 ||
+    date.getUTCDate() !== Number(match[3])
+  ) {
+    return null;
+  }
+  return date;
+}
+
+function toIsoDate(date      )         {
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(date.getUTCDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function addDays(date      , days        )       {
+  const copy = new Date(date.getTime());
+  copy.setUTCDate(copy.getUTCDate() + days);
+  return copy;
+}
+
+/** Days from `from` until the next `weekday`, 0 when `from` is that day. */
+function daysUntilWeekday(from      , weekday        )         {
+  return (weekday - from.getUTCDay() + 7) % 7;
+}
+
+function explicitDate(text        , meeting      )                 {
+  const iso = text.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+  if (iso) {
+    const parsed = parseIsoDate(iso[0]);
+    if (parsed) return { date: toIsoDate(parsed), phrase: iso[0], kind: "explicit" };
+  }
+
+  const monthDay = text.match(
+    /\b(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec)\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?\b/i,
+  );
+  if (monthDay) {
+    const month = MONTHS[monthDay[1].toLowerCase()];
+    const day = Number(monthDay[2]);
+    let year = monthDay[3] ? Number(monthDay[3]) : meeting.getUTCFullYear();
+    let candidate = new Date(Date.UTC(year, month, day));
+    if (!monthDay[3] && candidate.getTime() < addDays(meeting, -30).getTime()) {
+      year += 1;
+      candidate = new Date(Date.UTC(year, month, day));
     }
-    return a;
-  });
+    if (candidate.getUTCMonth() === month && candidate.getUTCDate() === day) {
+      return { date: toIsoDate(candidate), phrase: monthDay[0], kind: "explicit" };
+    }
+  }
+  return null;
 }
 
-function render() {
-  var m = MEETINGS[state.preset];
-  var actions = currentActions();
-  var conflicts = (m.conflict && !state.resolvedKeep) ? 1 : 0;
-  var pending = m.drafts.filter(function (_, i) { return !state.approved[state.preset + i]; }).length;
-
-  el("statDecisions").textContent = m.decisions.length;
-  el("statActions").textContent = actions.length;
-  el("statConflicts").textContent = conflicts;
-  el("statDrafts").textContent = pending;
-  el("transcriptSub").textContent = m.sub;
-
-  /* Transcript */
-  var hot = [];
-  if (state.selected) {
-    var sel = actions.filter(function (a) { return a.id === state.selected; })[0];
-    if (sel) hot = sel.lines;
-  }
-  el("transcript").innerHTML = m.lines.map(function (l) {
-    var cls = "line" + (hot.indexOf(l.n) >= 0 ? " hot" : (hot.length ? " dim" : ""));
-    return '<div class="' + cls + '"><span class="t">' + esc(l.t) + '</span>' +
-      '<span><span class="who">' + esc(l.who) + ':</span> ' + esc(l.text) + '</span></div>';
-  }).join("");
-
-  /* Decisions */
-  el("decisions").innerHTML = m.decisions.map(function (d) {
-    return '<div class="decision"><span class="mark" aria-hidden="true">&#10003;</span>' +
-      '<div><p>' + esc(d.text) + '</p><span class="cite">[' + esc(d.cite) + ']</span></div></div>';
-  }).join("");
-
-  /* Actions */
-  var shown = actions.filter(function (a) {
-    if (state.filter === "all") return true;
-    if (state.filter === "ready") return a.status === "ready";
-    return a.status !== "ready";
-  });
-  if (!shown.length) {
-    el("actions").innerHTML = '<div class="empty">Nothing in this view. That is the good outcome.</div>';
-  } else {
-    el("actions").innerHTML = shown.map(function (a, i) {
-      var pillCls = a.status === "ready" ? "ready" : (a.status === "conflict" ? "conflict" : "warn");
-      return '<button type="button" class="action' + (state.selected === a.id ? " selected" : "") +
-        '" data-action="' + esc(a.id) + '" aria-pressed="' + (state.selected === a.id) +
-        '" style="animation-delay:' + (i * 60) + 'ms">' +
-        '<span class="avatar' + (a.unknown ? " unknown" : "") + '" aria-hidden="true">' + esc(initials(a.owner)) + '</span>' +
-        '<span><span class="task">' + esc(a.task) + '</span>' +
-        '<span class="meta" style="display:block">' + esc(a.owner) + ' &middot; cited at ' +
-        a.lines.map(function (n) { return "L" + n; }).join(", ") + '</span>' +
-        '<span class="pills"><span class="pill due">Due ' + esc(a.due) + '</span>' +
-        '<span class="pill ' + pillCls + '">' + esc(a.flag) + '</span></span></span></button>';
-    }).join("");
-  }
-  Array.prototype.forEach.call(document.querySelectorAll("[data-action]"), function (btn) {
-    btn.addEventListener("click", function () {
-      state.selected = state.selected === btn.getAttribute("data-action") ? null : btn.getAttribute("data-action");
-      render();
-      if (state.selected) announce("Source line highlighted in the transcript.");
-    });
-  });
-
-  /* Conflict */
-  var card = el("conflictCard");
-  if (m.conflict) {
-    card.hidden = false;
-    el("conflictText").textContent = m.conflict.text;
-    el("sideAName").textContent = m.conflict.a.name;
-    el("sideAWhen").textContent = m.conflict.a.when;
-    el("sideBName").textContent = m.conflict.b.name;
-    el("sideBWhen").textContent = m.conflict.b.when;
-    if (state.resolvedKeep) {
-      el("resolveRow").innerHTML = "";
-      var kept = state.resolvedKeep === m.conflict.keepA ? m.conflict.a : m.conflict.b;
-      var note = el("resolvedNote");
-      note.hidden = false;
-      note.textContent = "Resolved. " + kept.name + " owns it, due " +
-        (state.resolvedKeep === m.conflict.keepA ? "Fri, Dec 18" : "Mon, Dec 21") +
-        ". The other version left the ledger and the decision stays on record.";
-    } else {
-      el("resolvedNote").hidden = true;
-      el("resolveRow").innerHTML =
-        '<button type="button" class="btn gold" id="keepA">Keep ' + esc(m.conflict.a.name) + ', Dec 18</button>' +
-        '<button type="button" class="btn ghost" id="keepB">Keep ' + esc(m.conflict.b.name) + ', Dec 21</button>';
-      el("keepA").addEventListener("click", function () { resolve(m.conflict.keepA, m.conflict.a.name); });
-      el("keepB").addEventListener("click", function () { resolve(m.conflict.keepB, m.conflict.b.name); });
+/**
+ * Find the due date phrase in one sentence and resolve it.
+ * Returns null when the sentence carries no date phrase, or when the
+ * meeting date is unknown and the phrase is relative.
+ */
+function resolveDueDate(sentence        , meetingDateIso               )                 {
+  if (!meetingDateIso) {
+    // Explicit dates still resolve without a meeting date anchor only
+    // when they carry a year. Anything else would be a guess.
+    const iso = sentence.match(/\b\d{4}-\d{2}-\d{2}\b/);
+    if (iso && parseIsoDate(iso[0])) {
+      return { date: iso[0], phrase: iso[0], kind: "explicit" };
     }
-  } else {
-    card.hidden = true;
+    return null;
+  }
+  const meeting = parseIsoDate(meetingDateIso);
+  if (!meeting) return null;
+  const text = sentence.toLowerCase();
+
+  const explicit = explicitDate(sentence, meeting);
+  if (explicit) return explicit;
+
+  const inDays = text.match(/\bin\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+days?\b/);
+  if (inDays) {
+    const count = NUMBER_WORDS[inDays[1]] ?? Number(inDays[1]);
+    return { date: toIsoDate(addDays(meeting, count)), phrase: inDays[0], kind: "relative" };
+  }
+  const inWeeks = text.match(/\bin\s+(\d+|one|two|three|four|a|an)\s+weeks?\b/);
+  if (inWeeks) {
+    const count = NUMBER_WORDS[inWeeks[1]] ?? Number(inWeeks[1]);
+    return { date: toIsoDate(addDays(meeting, count * 7)), phrase: inWeeks[0], kind: "relative" };
+  }
+  if (/\bday after tomorrow\b/.test(text)) {
+    return { date: toIsoDate(addDays(meeting, 2)), phrase: "day after tomorrow", kind: "relative" };
+  }
+  if (/\btomorrow\b/.test(text)) {
+    return { date: toIsoDate(addDays(meeting, 1)), phrase: "tomorrow", kind: "relative" };
+  }
+  if (/\b(end of day|eod|today|tonight)\b/.test(text)) {
+    const phrase = text.match(/\b(end of day|eod|today|tonight)\b/)?.[0] ?? "today";
+    return { date: meetingDateIso, phrase, kind: "boundary" };
+  }
+  if (/\b(end of week|eow)\b/.test(text)) {
+    const phrase = text.match(/\b(end of week|eow)\b/)?.[0] ?? "end of week";
+    const delta = daysUntilWeekday(meeting, WEEKDAYS.friday);
+    return { date: toIsoDate(addDays(meeting, delta)), phrase, kind: "boundary" };
+  }
+  if (/\bnext week\b/.test(text)) {
+    // Monday of next week: advance to next Monday, at least one day out,
+    // and a full week when the meeting itself is on a Monday.
+    let delta = daysUntilWeekday(meeting, WEEKDAYS.monday);
+    if (delta === 0) delta = 7;
+    return { date: toIsoDate(addDays(meeting, delta)), phrase: "next week", kind: "relative" };
+  }
+  if (/\bnext month\b/.test(text)) {
+    const candidate = new Date(
+      Date.UTC(meeting.getUTCFullYear(), meeting.getUTCMonth() + 1, meeting.getUTCDate()),
+    );
+    return { date: toIsoDate(candidate), phrase: "next month", kind: "relative" };
   }
 
-  /* Workload */
-  var counts = {};
-  actions.forEach(function (a) { counts[a.owner] = (counts[a.owner] || 0) + 1; });
-  var names = Object.keys(counts).sort(function (x, y) { return counts[y] - counts[x]; });
-  var max = names.length ? counts[names[0]] : 1;
-  el("workload").innerHTML = names.map(function (name) {
-    return '<div class="bar-row"><span class="name">' + esc(name) + '</span>' +
-      '<span class="track"><span class="fill" data-w="' + Math.round(counts[name] / max * 100) + '" style="display:block"></span></span>' +
-      '<span class="count">' + counts[name] + '</span></div>';
-  }).join("");
-  requestAnimationFrame(function () {
-    Array.prototype.forEach.call(document.querySelectorAll(".fill"), function (f) {
-      f.style.width = f.getAttribute("data-w") + "%";
-    });
-  });
+  const nextWeekday = text.match(
+    /\bnext\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/,
+  );
+  if (nextWeekday) {
+    let delta = daysUntilWeekday(meeting, WEEKDAYS[nextWeekday[1]]);
+    // "Next Friday" never means today or tomorrow. Push at least 4 days
+    // out so early week usage lands on next week, matching common speech.
+    while (delta < 4) delta += 7;
+    return {
+      date: toIsoDate(addDays(meeting, delta)),
+      phrase: nextWeekday[0],
+      kind: "weekday",
+    };
+  }
 
-  /* Drafts */
-  el("drafts").innerHTML = m.drafts.map(function (d, i) {
-    var key = state.preset + i;
-    var approved = !!state.approved[key];
-    var handed = !!state.handed[key];
-    return '<div class="draft' + (approved ? " approved" : "") + '">' +
-      '<div><span class="to">To ' + esc(d.to) + '</span>' +
-      '<div class="detail">' + esc(d.detail) + '</div>' +
-      '<span class="pill ' + (approved ? "ready" : "warn") + '" style="margin-top:8px;display:inline-block">' +
-      (handed ? "Handed to mail channel" : approved ? "Approved by " + esc(state.approved[key]) : "Draft pending approval") +
-      '</span></div>' +
-      '<div class="controls">' +
-      '<button type="button" class="btn teal" data-approve="' + i + '"' + (approved ? " disabled" : "") + '>Approve</button>' +
-      '<button type="button" class="btn plain" data-send="' + i + '"' + (!approved || handed ? " disabled" : "") + '>Send</button>' +
-      '</div></div>';
-  }).join("");
-  Array.prototype.forEach.call(document.querySelectorAll("[data-approve]"), function (btn) {
-    btn.addEventListener("click", function () {
-      var name = el("approverName").value.trim();
-      if (!name) {
-        el("gateNote").innerHTML = "<strong>Gate held.</strong> Approval needs a named approver. Add a name and approve again.";
-        el("approverName").focus();
+  const weekday = text.match(
+    /\b(?:by|on|before|due)\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/,
+  );
+  if (weekday) {
+    const delta = daysUntilWeekday(meeting, WEEKDAYS[weekday[1]]);
+    return { date: toIsoDate(addDays(meeting, delta)), phrase: weekday[0], kind: "weekday" };
+  }
+
+  return null;
+}
+
+/** Remove a trailing due date phrase from action text for display. */
+function stripDuePhrase(text        , due                )         {
+  if (!due) return text.trim();
+  let cleaned = text;
+  const escaped = due.phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  cleaned = cleaned.replace(new RegExp(`\\s*\\b(?:by|on|before|due)\\s+${escaped}\\b`, "i"), "");
+  cleaned = cleaned.replace(new RegExp(`\\s*\\b${escaped}\\b`, "i"), "");
+  cleaned = cleaned.replace(/\s+(by|on|before|due)\s*$/i, "");
+  return cleaned.replace(/\s+/g, " ").replace(/[\s,;]+$/, "").trim();
+}
+
+return {parseIsoDate, toIsoDate, addDays, daysUntilWeekday, resolveDueDate, stripDuePhrase};
+})();
+modules.transcript = (()=>{
+// Transcript parsing.
+//
+// Supported shapes, mixed freely in one file:
+//
+//   Title: Weekly platform sync
+//   Date: 2026-12-15
+//   Attendees: Priya Nair, Marcus Lee, Elena Brooks
+//
+//   [00:01] Priya Nair: Let us start with the migration.
+//   [00:04:31] Marcus Lee: The cutover window is tight.
+//   Elena Brooks: I can take the rollback plan.
+//   Priya: Thanks, that helps.
+//
+// Continuation lines (no speaker prefix) attach to the previous speaker
+// as their own cited line, so line numbers always match the source file.
+// Header lines are only read before the first spoken line, so a speaker
+// saying "date: Friday" mid meeting cannot rewrite meeting metadata.
+
+
+
+const HEADER_RE = /^(title|date|attendees|participants)\s*:\s*(.+)$/i;
+// [mm:ss] or [hh:mm:ss], optionally followed by a speaker name and colon.
+const TIMESTAMP_RE =
+  /^\[(\d{1,2}):(\d{2})(?::(\d{2}))?\]\s*(?:([^:\[\]]{1,60}?)\s*:\s*)?(.*)$/;
+// Speaker Name: text. Names are 1 to 3 capitalized words, which keeps
+// ordinary sentences with a colon from being read as a new speaker.
+const SPEAKER_RE = /^([A-Z][A-Za-z'’.-]+(?:\s+[A-Z][A-Za-z'’.-]+){0,2})\s*:\s+(.*)$/;
+
+const NON_SPEAKERS = new Set([
+  "note",
+  "action",
+  "decision",
+  "todo",
+  "summary",
+  "agenda",
+  "update",
+  "question",
+  "answer",
+]);
+
+function timestampSeconds(a        , b        , c                    )         {
+  const first = Number(a);
+  const second = Number(b);
+  if (c === undefined) return first * 60 + second;
+  return first * 3600 + second * 60 + Number(c);
+}
+
+function cleanSpeaker(raw                    )                {
+  if (!raw) return null;
+  const name = raw.trim().replace(/\s+/g, " ");
+  if (!name) return null;
+  if (NON_SPEAKERS.has(name.toLowerCase())) return null;
+  return name;
+}
+
+function parseTranscript(input        )          {
+  const rawLines = input.split(/\r?\n/);
+  let title                = null;
+  let date                = null;
+  const attendees           = [];
+  const lines                   = [];
+  let seenSpeech = false;
+  let lastSpeaker                = null;
+
+  rawLines.forEach((raw, index) => {
+    const lineNumber = index + 1;
+    const trimmed = raw.trim();
+    if (!trimmed) return;
+
+    if (!seenSpeech) {
+      const header = trimmed.match(HEADER_RE);
+      if (header) {
+        const key = header[1].toLowerCase();
+        const value = header[2].trim();
+        if (key === "title") title = value;
+        if (key === "date") date = normalizeHeaderDate(value);
+        if (key === "attendees" || key === "participants") {
+          for (const name of value.split(",")) {
+            const cleaned = name.trim();
+            if (cleaned && !attendees.includes(cleaned)) attendees.push(cleaned);
+          }
+        }
         return;
       }
-      state.approved[state.preset + btn.getAttribute("data-approve")] = name;
-      announce("Draft approved by " + name + ". Send is now unlocked for that draft.");
-      render();
+      // A markdown heading before speech counts as the title.
+      const heading = trimmed.match(/^#\s+(.+)$/);
+      if (heading && title === null) {
+        title = heading[1].trim();
+        return;
+      }
+    }
+
+    const stamped = trimmed.match(TIMESTAMP_RE);
+    if (stamped) {
+      const speaker = cleanSpeaker(stamped[4]) ?? lastSpeaker;
+      const text = (stamped[5] ?? "").trim();
+      const stamp =
+        stamped[3] === undefined
+          ? `${stamped[1]}:${stamped[2]}`
+          : `${stamped[1]}:${stamped[2]}:${stamped[3]}`;
+      if (speaker) lastSpeaker = speaker;
+      seenSpeech = true;
+      lines.push({
+        lineNumber,
+        speaker,
+        timestamp: stamp,
+        timestampSeconds: timestampSeconds(stamped[1], stamped[2], stamped[3]),
+        text,
+      });
+      return;
+    }
+
+    const spoken = trimmed.match(SPEAKER_RE);
+    const speaker = spoken ? cleanSpeaker(spoken[1]) : null;
+    if (spoken && speaker) {
+      lastSpeaker = speaker;
+      seenSpeech = true;
+      lines.push({
+        lineNumber,
+        speaker,
+        timestamp: null,
+        timestampSeconds: null,
+        text: spoken[2].trim(),
+      });
+      return;
+    }
+
+    // Continuation of the previous turn, or unattributed text before any
+    // speaker appears. Either way it keeps its own line number.
+    lines.push({
+      lineNumber,
+      speaker: lastSpeaker,
+      timestamp: null,
+      timestampSeconds: null,
+      text: trimmed,
     });
-  });
-  Array.prototype.forEach.call(document.querySelectorAll("[data-send]"), function (btn) {
-    btn.addEventListener("click", function () {
-      state.handed[state.preset + btn.getAttribute("data-send")] = true;
-      announce("Approved draft handed to the mail channel. Nothing was sent from this page.");
-      render();
-    });
+    if (lastSpeaker) seenSpeech = true;
   });
 
-  var anyApproved = m.drafts.some(function (_, i) { return state.approved[state.preset + i]; });
-  var anyHanded = m.drafts.some(function (_, i) { return state.handed[state.preset + i]; });
-  if (anyHanded) {
-    el("gateNote").innerHTML = "<strong>Handed off.</strong> The approved payload went to a mail channel the caller owns. Nothing was sent from here.";
-  } else if (anyApproved) {
-    el("gateNote").innerHTML = "<strong>Gate opened for approved drafts.</strong> Pending drafts stay locked until a named approver clears them.";
-  } else {
-    el("gateNote").innerHTML = "<strong>Gate held.</strong> Every draft is pending approval, so every send button stays locked.";
+  // Speakers who spoke but were not listed still belong in the roster,
+  // because owner resolution needs every name that could own an action.
+  for (const line of lines) {
+    if (line.speaker && !attendees.includes(line.speaker)) {
+      // Only full looking names join the roster. A bare first name is a
+      // reference to someone already listed, not a new person.
+      if (line.speaker.includes(" ")) attendees.push(line.speaker);
+    }
+  }
+
+  return { title, date, attendees, lines };
+}
+
+function normalizeHeaderDate(value        )                {
+  const iso = value.match(/(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+  const parsed = new Date(value);
+  if (!Number.isNaN(parsed.getTime())) {
+    return parsed.toISOString().slice(0, 10);
+  }
+  return null;
+}
+
+function speakersOf(meeting         )           {
+  const seen           = [];
+  for (const line of meeting.lines) {
+    if (line.speaker && !seen.includes(line.speaker)) seen.push(line.speaker);
+  }
+  return seen;
+}
+
+/** Split a spoken line into sentences, keeping terminal punctuation out. */
+function sentencesOf(text        )           {
+  return text
+    .split(/(?<=[.!?])\s+/)
+    .map((part) => part.trim().replace(/[.!]+$/, "").trim())
+    .filter((part) => part.length > 0);
+}
+
+return {parseTranscript, speakersOf, sentencesOf};
+})();
+modules.extract = (()=>{
+// Decision and action extraction, plus owner resolution.
+//
+// The default extractor is deterministic and offline. It reads explicit
+// commitment language only:
+//
+// - Decisions: "we decided to", "we agreed to", "decision:", "final
+//   call:", "we are going with", "we approved".
+// - Actions: "Priya will send", "I will draft", "action: Marcus to
+//   update", "can Elena handle", "we need Tom to", "Priya owns",
+//   "someone should", "we need to" with no named owner.
+//
+// Questions, hypotheticals ("we could", "if we"), and past reports
+// ("Marcus shipped it yesterday") do not become commitments. That bias
+// is deliberate: a ledger that invents work is worse than one that asks
+// a person to confirm a borderline line, and every kept item cites its
+// source line either way.
+//
+// Owner resolution never guesses. A first name shared by two attendees
+// is ambiguous and stays unassigned with both candidates listed. A name
+// that is not on the roster is unknown. "I will" resolves to the
+// speaker. No named owner means unassigned, flagged, never silently
+// handed to the speaker or the meeting organizer.
+
+const { resolveDueDate, stripDuePhrase } = modules.dates;
+
+
+
+
+
+
+
+const { citationFor } = modules.models;
+const { sentencesOf } = modules.transcript;
+
+// Name patterns run without the case insensitive flag on purpose.
+// With it, [A-Z] also matches lowercase and "Can Elena handle" reads
+// the owner as "Elena handle". Keywords carry their own case variants.
+const NAME = String.raw`[A-Z][A-Za-z'’.-]+(?:\s+[A-Z][A-Za-z'’.-]+)?`;
+
+const NON_OWNERS = new Set([
+  "we",
+  "i",
+  "it",
+  "this",
+  "that",
+  "the",
+  "team",
+  "everyone",
+  "everybody",
+  "someone",
+  "somebody",
+  "let",
+  "there",
+  "here",
+  "what",
+  "who",
+  "when",
+  "friday",
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "saturday",
+  "sunday",
+]);
+
+function resolveOwner(
+  spokenName               ,
+  attendees          ,
+)                  {
+  if (!spokenName) {
+    return { status: "unassigned", owner: null, candidates: [], spokenName: null };
+  }
+  const spoken = spokenName.trim().replace(/\s+/g, " ");
+  const lower = spoken.toLowerCase();
+
+  const exact = attendees.filter((name) => name.toLowerCase() === lower);
+  if (exact.length === 1) {
+    return { status: "resolved", owner: exact[0], candidates: [], spokenName: spoken };
+  }
+  if (exact.length > 1) {
+    return { status: "ambiguous", owner: null, candidates: exact, spokenName: spoken };
+  }
+
+  const firstName = lower.split(" ")[0];
+  const byFirst = attendees.filter(
+    (name) => name.toLowerCase().split(" ")[0] === firstName,
+  );
+  // A spoken full name whose first name matches but whose last name does
+  // not is a different person, not a fuzzy match.
+  if (!spoken.includes(" ") && byFirst.length === 1) {
+    return { status: "resolved", owner: byFirst[0], candidates: [], spokenName: spoken };
+  }
+  if (!spoken.includes(" ") && byFirst.length > 1) {
+    return { status: "ambiguous", owner: null, candidates: byFirst, spokenName: spoken };
+  }
+  return { status: "unknown", owner: null, candidates: [], spokenName: spoken };
+}
+
+function isKnownName(name        , attendees          )          {
+  if (NON_OWNERS.has(name.toLowerCase().split(" ")[0])) return false;
+  if (attendees.length === 0) return true;
+  return resolveOwner(name, attendees).status !== "unknown";
+}
+
+function cleanTask(raw        )         {
+  let text = raw.trim();
+  text = text.replace(/^to\s+/i, "");
+  text = text.replace(/^(please\s+)/i, "");
+  text = text.replace(/\s+please$/i, "");
+  text = text.replace(/[\s,;]+$/, "");
+  if (text.length > 0) text = text[0].toUpperCase() + text.slice(1);
+  return text;
+}
+
+
+
+
+
+
+
+
+const DECISION_PATTERNS                                       = [
+  { basis: "decision_label", re: /^decision\s*[:\-]\s*(.+)$/i },
+  { basis: "decided", re: /\bwe decided (?:not )?to\s+(.+)$/i },
+  { basis: "decided", re: /\bdecided that\s+(.+)$/i },
+  { basis: "agreed", re: /\bwe agreed (?:to|on)\s+(.+)$/i },
+  { basis: "agreed", re: /\bagreed\s*[:\-]\s*(.+)$/i },
+  { basis: "final_call", re: /\bfinal call\s*[:\-]?\s*(.+)$/i },
+  { basis: "going_with", re: /\bwe(?:'re| are) going with\s+(.+)$/i },
+  { basis: "approved", re: /\bwe approved\s+(.+)$/i },
+  { basis: "decision_is", re: /\bthe decision is\s+(?:to\s+)?(.+)$/i },
+];
+
+function decisionFrom(sentence        )                                         {
+  for (const pattern of DECISION_PATTERNS) {
+    const match = sentence.match(pattern.re);
+    if (match) {
+      let text = cleanTask(match[1]);
+      if (pattern.basis === "decided" && /\bwe decided not to\b/i.test(sentence)) {
+        text = `Not ${text[0].toLowerCase()}${text.slice(1)}`;
+      }
+      if (text.length >= 3) return { text, basis: pattern.basis };
+    }
+  }
+  return null;
+}
+
+function isHypothetical(sentence        )          {
+  const lower = sentence.toLowerCase();
+  if (/^if\b/.test(lower)) return true;
+  if (/\b(we|i) could\b/.test(lower)) return true;
+  if (/\bmaybe we\b/.test(lower)) return true;
+  if (/\bshould we\b/.test(lower)) return true;
+  if (/\bwhat if\b/.test(lower)) return true;
+  return false;
+}
+
+function actionFrom(
+  sentence        ,
+  line                ,
+  attendees          ,
+)                   {
+  const text = sentence.trim();
+
+  // Explicit labels first. They are the strongest signal in a transcript.
+  const labeled = text.match(/^(?:action(?: item)?|todo|to-do)\s*[:\-]\s*(.+)$/i);
+  if (labeled) {
+    const rest = labeled[1].trim();
+    const named = rest.match(new RegExp(`^(${NAME})\\s+(?:to\\s+|will\\s+|:\\s*)(.+)$`));
+    if (named && !NON_OWNERS.has(named[1].toLowerCase().split(" ")[0])) {
+      return { task: named[2], spokenName: named[1], basis: "action_label", flags: [] };
+    }
+    return { task: rest, spokenName: null, basis: "action_label", flags: [] };
+  }
+
+  // Assignment questions count as requests, flagged so a person can
+  // confirm the assignee actually accepted.
+  const canYou = text.match(new RegExp(`^(${NAME}),?\\s+can you\\s+(.+?)\\??$`));
+  if (canYou && isKnownName(canYou[1], attendees)) {
+    return {
+      task: canYou[2],
+      spokenName: canYou[1],
+      basis: "assignment_request",
+      flags: ["assignment_request"],
+    };
+  }
+  const canName = text.match(new RegExp(`^(?:[Cc]an|[Cc]ould)\\s+(${NAME})\\s+(.+?)\\??$`));
+  if (canName && !NON_OWNERS.has(canName[1].toLowerCase().split(" ")[0])) {
+    return {
+      task: canName[2],
+      spokenName: canName[1],
+      basis: "assignment_request",
+      flags: ["assignment_request"],
+    };
+  }
+
+  if (text.endsWith("?")) return null;
+  if (isHypothetical(text)) return null;
+
+  const needName = text.match(
+    new RegExp(`\\b(?:[Ww]e need|[Ii] need|[Nn]eed)\\s+(${NAME})\\s+to\\s+(.+)$`),
+  );
+  if (needName && !NON_OWNERS.has(needName[1].toLowerCase().split(" ")[0])) {
+    return { task: needName[2], spokenName: needName[1], basis: "need_name_to", flags: [] };
+  }
+
+  const assign = text.match(/\b[Aa]ssign\s+(.+?)\s+to\s+([A-Z][A-Za-z'’.-]+(?:\s+[A-Z][A-Za-z'’.-]+)?)\b(.*)$/);
+  if (assign) {
+    return {
+      task: `${assign[1]}${assign[3] ?? ""}`,
+      spokenName: assign[2],
+      basis: "assign_to",
+      flags: [],
+    };
+  }
+
+  const pleaseName = text.match(new RegExp(`^@?(${NAME}),?\\s+please\\s+(.+)$`));
+  if (pleaseName && isKnownName(pleaseName[1], attendees)) {
+    return { task: pleaseName[2], spokenName: pleaseName[1], basis: "please_name", flags: [] };
+  }
+
+  const owns = text.match(
+    new RegExp(`^(${NAME})\\s+(?:owns|is responsible for|is taking|is handling)\\s+(.+)$`),
+  );
+  if (owns && isKnownName(owns[1], attendees)) {
+    return { task: owns[2], spokenName: owns[1], basis: "owns", flags: [] };
+  }
+
+  const nameWill = text.match(new RegExp(`^(${NAME})\\s+(?:will|shall)\\s+(.+)$`));
+  if (nameWill && isKnownName(nameWill[1], attendees)) {
+    // "Priya will be out Friday" is availability, not a commitment.
+    if (!/^be\b/i.test(nameWill[2])) {
+      return { task: nameWill[2], spokenName: nameWill[1], basis: "name_will", flags: [] };
+    }
+    return null;
+  }
+
+  const nameShould = text.match(new RegExp(`^(${NAME})\\s+should\\s+(.+)$`));
+  if (nameShould && isKnownName(nameShould[1], attendees)) {
+    return { task: nameShould[2], spokenName: nameShould[1], basis: "name_should", flags: [] };
+  }
+
+  const nameTo = text.match(new RegExp(`^(${NAME})\\s+to\\s+(.+)$`));
+  if (nameTo && isKnownName(nameTo[1], attendees)) {
+    return { task: nameTo[2], spokenName: nameTo[1], basis: "name_to", flags: [] };
+  }
+
+  const iWill = text.match(
+    /\bI(?:'ll| will| am going to|'m going to| can take| will take on| am taking)\s+(.+)$/i,
+  );
+  if (iWill) {
+    const task = iWill[1].replace(/^on\s+/i, "");
+    if (!/^be\b/i.test(task)) {
+      return {
+        task,
+        spokenName: line.speaker,
+        basis: "speaker_commitment",
+        flags: line.speaker ? [] : ["speaker_unknown"],
+      };
+    }
+    return null;
+  }
+
+  const someone = text.match(/\b(?:someone|somebody)\s+(?:should|needs to|has to)\s+(.+)$/i);
+  if (someone) {
+    return { task: someone[1], spokenName: null, basis: "someone_should", flags: [] };
+  }
+
+  const weNeed = text.match(/\bwe need to\s+(.+)$/i);
+  if (weNeed) {
+    return { task: weNeed[1], spokenName: null, basis: "we_need_to", flags: ["team_action"] };
+  }
+
+  const lets = text.match(/\blet(?:'s| us)\s+(.+)$/i);
+  if (lets && !/^(start|begin|move on|wrap|go with)\b/i.test(lets[1])) {
+    return { task: lets[1], spokenName: null, basis: "lets", flags: ["team_action"] };
+  }
+
+  return null;
+}
+
+
+
+
+
+
+function extract(meeting         )             {
+  const decisions             = [];
+  const actions               = [];
+  let decisionCount = 0;
+  let actionCount = 0;
+
+  for (const line of meeting.lines) {
+    for (const sentence of sentencesOf(line.text)) {
+      const decision = decisionFrom(sentence);
+      if (decision && !isHypothetical(sentence)) {
+        decisionCount += 1;
+        decisions.push({
+          id: `d${decisionCount}`,
+          text: decision.text,
+          citations: [citationFor(line)],
+          basis: decision.basis,
+        });
+        continue;
+      }
+
+      const raw = actionFrom(sentence, line, meeting.attendees);
+      if (!raw) continue;
+      const due = resolveDueDate(sentence, meeting.date);
+      const taskText = cleanTask(stripDuePhrase(raw.task, due));
+      if (taskText.length < 3) continue;
+
+      const owner = resolveOwner(raw.spokenName, meeting.attendees);
+      const flags = [...raw.flags];
+      if (owner.status === "unassigned") flags.push("unassigned");
+      if (owner.status === "ambiguous") flags.push("ambiguous_owner");
+      if (owner.status === "unknown") flags.push("unknown_owner");
+      if (!due) flags.push("missing_due_date");
+
+      actionCount += 1;
+      actions.push({
+        id: `a${actionCount}`,
+        text: taskText,
+        owner,
+        due,
+        citations: [citationFor(line)],
+        basis: raw.basis,
+        flags,
+      });
+    }
+  }
+
+  return { decisions, actions };
+}
+
+return {resolveOwner, extract};
+})();
+modules.ledger = (()=>{
+// Ledger assembly: duplicate folding and conflict detection.
+//
+// The same commitment is often said twice in a meeting, once when it is
+// assigned and once in the wrap up. Mentions with near identical task
+// text, the same owner, and the same or missing due date fold into one
+// action that keeps every citation. Mentions with near identical task
+// text but different owners or different due dates do not fold. They
+// become a conflict, because picking a winner silently is how work gets
+// dropped: both people assume the other one has it, or both plan around
+// different dates.
+//
+// Similarity is token based Jaccard over content words, with a
+// containment shortcut for short restatements ("send the report" inside
+// "send the final report to finance"). The threshold is deliberately
+// high. Two different tasks that share a verb stay separate.
+
+const { extract } = modules.extract;
+
+
+
+
+
+
+
+const { speakersOf } = modules.transcript;
+
+const STOPWORDS = new Set([
+  "the",
+  "a",
+  "an",
+  "to",
+  "for",
+  "of",
+  "and",
+  "or",
+  "with",
+  "on",
+  "in",
+  "by",
+  "please",
+  "final",
+  "updated",
+  "new",
+]);
+
+function taskTokens(text        )              {
+  const tokens = text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((token) => token.length > 1 && !STOPWORDS.has(token));
+  // Light stemming so "send" and "sending" compare as the same task.
+  return new Set(
+    tokens.map((token) =>
+      token.replace(/(ing|ed|es|s)$/, (suffix) =>
+        token.length - suffix.length >= 3 ? "" : suffix,
+      ),
+    ),
+  );
+}
+
+function taskSimilarity(a        , b        )         {
+  const left = taskTokens(a);
+  const right = taskTokens(b);
+  if (left.size === 0 || right.size === 0) return 0;
+  let intersection = 0;
+  for (const token of left) if (right.has(token)) intersection += 1;
+  const union = left.size + right.size - intersection;
+  const jaccard = intersection / union;
+  const containment = intersection / Math.min(left.size, right.size);
+  // Containment counts only when the shorter text is substantial, so a
+  // two word fragment cannot swallow a longer, different task.
+  if (Math.min(left.size, right.size) >= 3 && containment >= 0.85) {
+    return Math.max(jaccard, 0.75);
+  }
+  return jaccard;
+}
+
+const SIMILARITY_THRESHOLD = 0.6;
+
+function ownersDisagree(a            , b            )          {
+  return (
+    a.owner.owner !== null &&
+    b.owner.owner !== null &&
+    a.owner.owner !== b.owner.owner
+  );
+}
+
+function datesDisagree(a            , b            )          {
+  return a.due !== null && b.due !== null && a.due.date !== b.due.date;
+}
+
+
+
+
+
+
+
+function reconcile(input              )             {
+  const kept               = [];
+  const conflicts             = [];
+  let duplicatesFolded = 0;
+  let conflictCount = 0;
+
+  for (const action of input) {
+    let folded = false;
+    for (const existing of kept) {
+      if (taskSimilarity(existing.text, action.text) < SIMILARITY_THRESHOLD) {
+        continue;
+      }
+      const ownerClash = ownersDisagree(existing, action);
+      const dateClash = datesDisagree(existing, action);
+      if (!ownerClash && !dateClash) {
+        // Same commitment restated. Keep the richer record: fill a
+        // missing owner or due date from the restatement, keep the
+        // longer task text, and keep every citation.
+        if (!existing.owner.owner && action.owner.owner) {
+          existing.owner = action.owner;
+          existing.flags = existing.flags.filter(
+            (flag) => flag !== "unassigned" && flag !== "ambiguous_owner",
+          );
+        }
+        if (!existing.due && action.due) {
+          existing.due = action.due;
+          existing.flags = existing.flags.filter((flag) => flag !== "missing_due_date");
+        }
+        if (action.text.length > existing.text.length) existing.text = action.text;
+        existing.citations.push(...action.citations);
+        duplicatesFolded += 1;
+        folded = true;
+        break;
+      }
+      // Similar task, different owner or date. Keep both actions and
+      // surface the disagreement instead of merging it away.
+      conflictCount += 1;
+      const kind =
+        ownerClash && dateClash
+          ? "owner_and_due_date"
+          : ownerClash
+            ? "owner"
+            : "due_date";
+      const detailParts           = [];
+      if (ownerClash) {
+        detailParts.push(
+          `owner given as ${existing.owner.owner} and as ${action.owner.owner}`,
+        );
+      }
+      if (dateClash) {
+        detailParts.push(
+          `due date given as ${existing.due?.date} and as ${action.due?.date}`,
+        );
+      }
+      conflicts.push({
+        id: `c${conflictCount}`,
+        kind,
+        actionIds: [existing.id, action.id],
+        detail: `Similar task "${existing.text}" with ${detailParts.join(" and ")}.`,
+        citations: [...existing.citations, ...action.citations],
+      });
+      existing.flags.push("in_conflict");
+      action.flags.push("in_conflict");
+      break;
+    }
+    if (!folded) kept.push(action);
+  }
+
+  return { actions: kept, conflicts, duplicatesFolded };
+}
+
+function buildLedger(meeting         )         {
+  const { decisions, actions } = extract(meeting);
+  const reconciled = reconcile(actions);
+
+  const warnings           = [];
+  if (!meeting.date) {
+    warnings.push(
+      "No meeting date found. Relative due dates such as by Friday cannot resolve.",
+    );
+  }
+  if (meeting.attendees.length === 0) {
+    warnings.push("No attendees listed. Owner names cannot be verified against a roster.");
+  }
+  const ambiguous = reconciled.actions.filter(
+    (action) => action.owner.status === "ambiguous",
+  ).length;
+  if (ambiguous > 0) {
+    warnings.push(`${ambiguous} action(s) have an ambiguous owner name.`);
+  }
+  const unassigned = reconciled.actions.filter(
+    (action) => action.owner.status === "unassigned",
+  ).length;
+  if (unassigned > 0) {
+    warnings.push(`${unassigned} action(s) have no owner.`);
+  }
+
+  return {
+    title: meeting.title,
+    date: meeting.date,
+    attendees: meeting.attendees,
+    decisions,
+    actions: reconciled.actions,
+    conflicts: reconciled.conflicts,
+    duplicatesFolded: reconciled.duplicatesFolded,
+    warnings,
+  };
+}
+
+function runReport(meeting         , ledger        , elapsedMs        )            {
+  return {
+    linesParsed: meeting.lines.length,
+    speakersSeen: speakersOf(meeting).length,
+    decisionsFound: ledger.decisions.length,
+    actionsFound: ledger.actions.length,
+    conflictsFound: ledger.conflicts.length,
+    duplicatesFolded: ledger.duplicatesFolded,
+    unassignedActions: ledger.actions.filter(
+      (action) => action.owner.status === "unassigned",
+    ).length,
+    ambiguousOwners: ledger.actions.filter(
+      (action) => action.owner.status === "ambiguous",
+    ).length,
+    actionsMissingDueDate: ledger.actions.filter((action) => !action.due).length,
+    elapsedMs,
+  };
+}
+
+return {taskTokens, taskSimilarity, SIMILARITY_THRESHOLD, reconcile, buildLedger, runReport};
+})();
+modules.summary = (()=>{
+// Summary rendering and follow up drafts.
+//
+// Every summary line ends with its source citations. A reader who
+// doubts a decision or an owner can open the transcript at that line
+// instead of rewatching the meeting.
+//
+// Follow up drafts are grouped by owner. A draft is inert text with a
+// status. It moves to approved only through `approveDraft` with a named
+// approver, and `sendDraft` refuses anything that is not approved.
+// Even then, sending means handing the approved payload back to the
+// caller. This package has no mail transport and makes no network
+// calls, so nothing leaves the machine from here.
+
+
+const { formatCitation } = modules.models;
+const { redact } = modules.privacy;
+
+function ownerLabel(action                           )         {
+  if (action.owner.owner) return action.owner.owner;
+  if (action.owner.status === "ambiguous") {
+    return `ambiguous (${action.owner.candidates.join(" or ")})`;
+  }
+  if (action.owner.status === "unknown" && action.owner.spokenName) {
+    return `${action.owner.spokenName} (not on roster)`;
+  }
+  return "unassigned";
+}
+
+function renderSummary(ledger        )         {
+  const out           = [];
+  out.push(`# ${ledger.title ?? "Meeting notes"}`);
+  if (ledger.date) out.push(`Date: ${ledger.date}`);
+  if (ledger.attendees.length > 0) {
+    out.push(`Attendees: ${ledger.attendees.join(", ")}`);
+  }
+  out.push("");
+
+  out.push("## Decisions");
+  if (ledger.decisions.length === 0) out.push("- None recorded.");
+  for (const decision of ledger.decisions) {
+    const cites = decision.citations.map(formatCitation).join(" ");
+    out.push(`- ${redact(decision.text)} ${cites}`);
+  }
+  out.push("");
+
+  out.push("## Action items");
+  if (ledger.actions.length === 0) out.push("- None recorded.");
+  for (const action of ledger.actions) {
+    const cites = action.citations.map(formatCitation).join(" ");
+    const due = action.due ? `due ${action.due.date}` : "no due date";
+    out.push(
+      `- [${action.id}] ${redact(action.text)} — owner: ${ownerLabel(action)}, ${due} ${cites}`,
+    );
+  }
+  out.push("");
+
+  if (ledger.conflicts.length > 0) {
+    out.push("## Conflicts to resolve");
+    for (const conflict of ledger.conflicts) {
+      const cites = conflict.citations.map(formatCitation).join(" ");
+      out.push(`- ${redact(conflict.detail)} ${cites}`);
+    }
+    out.push("");
+  }
+
+  const flagged = ledger.actions.filter((action) => action.flags.length > 0);
+  if (flagged.length > 0) {
+    out.push("## Needs a human call");
+    for (const action of flagged) {
+      out.push(`- [${action.id}] ${redact(action.text)}: ${action.flags.join(", ")}`);
+    }
+    out.push("");
+  }
+
+  if (ledger.warnings.length > 0) {
+    out.push("## Warnings");
+    for (const warning of ledger.warnings) out.push(`- ${warning}`);
+    out.push("");
+  }
+
+  return out.join("\n").trimEnd() + "\n";
+}
+
+function buildDrafts(ledger        )                  {
+  const byRecipient = new Map                                  ();
+  for (const action of ledger.actions) {
+    const key = action.owner.owner;
+    const bucket = byRecipient.get(key) ?? [];
+    bucket.push(action);
+    byRecipient.set(key, bucket);
+  }
+
+  const drafts                  = [];
+  let count = 0;
+  // Named owners first, alphabetical, then the unassigned bucket last.
+  const recipients = [...byRecipient.keys()].sort((a, b) => {
+    if (a === null) return 1;
+    if (b === null) return -1;
+    return a.localeCompare(b);
+  });
+
+  for (const recipient of recipients) {
+    const actions = byRecipient.get(recipient) ?? [];
+    count += 1;
+    const title = ledger.title ?? "the meeting";
+    const lines           = [];
+    if (recipient) {
+      lines.push(`Hi ${recipient.split(" ")[0]},`);
+      lines.push("");
+      lines.push(`From ${title}${ledger.date ? ` on ${ledger.date}` : ""}, your action items:`);
+    } else {
+      lines.push(`Unassigned action items from ${title}${ledger.date ? ` on ${ledger.date}` : ""}.`);
+      lines.push("These need an owner before anyone can act on them:");
+    }
+    lines.push("");
+    for (const action of actions) {
+      const due = action.due ? ` (due ${action.due.date})` : " (no due date set)";
+      const cites = action.citations.map(formatCitation).join(" ");
+      lines.push(`- ${redact(action.text)}${due} ${cites}`);
+    }
+    if (ledger.decisions.length > 0 && recipient) {
+      lines.push("");
+      lines.push("Decisions from the same meeting:");
+      for (const decision of ledger.decisions) {
+        const cites = decision.citations.map(formatCitation).join(" ");
+        lines.push(`- ${redact(decision.text)} ${cites}`);
+      }
+    }
+    lines.push("");
+    lines.push("Reply here if an owner or date looks wrong.");
+
+    drafts.push({
+      id: `draft-${count}`,
+      recipient,
+      subject: `Action items from ${title}${ledger.date ? ` (${ledger.date})` : ""}`,
+      body: lines.join("\n"),
+      actionIds: actions.map((action) => action.id),
+      status: "draft_pending_approval",
+      approvedBy: null,
+    });
+  }
+
+  return drafts;
+}
+
+function approveDraft(draft               , approver        )                {
+  if (!approver.trim()) {
+    throw new Error("Approval needs a named approver.");
+  }
+  if (draft.status === "sent") {
+    throw new Error(`Draft ${draft.id} was already sent and cannot be approved again.`);
+  }
+  return { ...draft, status: "approved", approvedBy: approver.trim() };
+}
+
+
+
+
+
+
+
+
+
+/**
+ * Hand an approved draft back to the caller for delivery through
+ * whatever channel the caller owns. Throws for unapproved drafts.
+ * This function performs no network or mail operation itself.
+ */
+function sendDraft(draft               )                                                 {
+  if (draft.status !== "approved" || !draft.approvedBy) {
+    throw new Error(
+      `Draft ${draft.id} is ${draft.status}. Nothing sends without approval.`,
+    );
+  }
+  return {
+    draft: { ...draft, status: "sent" },
+    payload: {
+      draftId: draft.id,
+      recipient: draft.recipient,
+      subject: draft.subject,
+      body: draft.body,
+      approvedBy: draft.approvedBy,
+    },
+  };
+}
+
+return {renderSummary, buildDrafts, approveDraft, sendDraft};
+})();
+modules.review = (()=>{
+const { parseTranscript, sentencesOf } = modules.transcript;
+const { buildLedger } = modules.ledger;
+const { parseIsoDate } = modules.dates;
+const { buildDrafts, approveDraft } = modules.summary;
+const { redact } = modules.privacy;
+
+// A single commitment may produce several pairwise disagreements.
+function groupActions(ledger) {
+  const neighbors = new Map(ledger.actions.map(a => [a.id, new Set()]));
+  for (const {actionIds} of ledger.conflicts) {
+    for (const a of actionIds) for (const b of actionIds) neighbors.get(a).add(b);
+  }
+  const seen = new Set();
+  const result = [];
+  for (const action of ledger.actions) {
+    if (seen.has(action.id)) continue;
+    const queue = [action.id];
+    const ids = new Set(queue);
+    while (queue.length) {
+      for (const id of neighbors.get(queue.pop())) {
+        if (!ids.has(id)) { ids.add(id); queue.push(id); }
+      }
+    }
+    ids.forEach(id => seen.add(id));
+    result.push({key:action.id, items:ledger.actions.filter(a => ids.has(a.id))});
+  }
+  return result;
+}
+
+function scrub(value) {
+  if (typeof value === 'string') return redact(value);
+  if (Array.isArray(value)) return value.map(scrub);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([k,v]) => [k,scrub(v)]));
+  }
+  return value;
+}
+
+class Review {
+  #state = {choices:{}, edits:{}};
+  #history = [];
+  #approver = '';
+  constructor(input) {
+    if (!input.trim()) throw Error('Paste a transcript before opening a meeting.');
+    if (input.length > 32000 || input.split(/\r\n?|\n/).length > 300) {
+      throw Error('Use at most 32,000 characters and 300 lines.');
+    }
+    const meeting = parseTranscript(input.replace(/\r\n?/g,'\n'));
+    if (meeting.date && !parseIsoDate(meeting.date)) throw Error('Check the meeting date.');
+    if (!meeting.lines.length) throw Error('Add at least one line of conversation.');
+    if (meeting.lines.some(l => l.text.length > 1500) ||
+        meeting.lines.flatMap(l => sentencesOf(l.text)).length > 400 ||
+        meeting.attendees.length > 100) {
+      throw Error('Use up to 1,500 characters per turn, 400 sentences and 100 attendees.');
+    }
+    this.meeting = meeting;
+    this.ledger = buildLedger(meeting);
+    this.groups = groupActions(this.ledger);
+  }
+  get canUndo() { return this.#history.length > 0; }
+  get approved() { return Boolean(this.#approver); }
+  #commit(next) {
+    this.#history.push(this.#state);
+    if (this.#history.length > 100) this.#history.shift();
+    this.#state = next;
+    this.#approver = '';
+  }
+  undo() {
+    if (!this.canUndo) return;
+    this.#state = this.#history.pop();
+    this.#approver = '';
+  }
+  choose(key, keep) {
+    const group = this.groups.find(g => g.key === key);
+    if (!group || group.items.length < 2 ||
+        (keep !== 'all' && !group.items.some(a => a.id === keep))) {
+      throw Error('Choose one of the cited alternatives.');
+    }
+    if (this.#state.choices[key] === keep) return;
+    this.#commit({...this.#state, choices:{...this.#state.choices, [key]:keep}});
+  }
+  edit(id, owner, date) {
+    if (!this.view().actions.some(a => a.id === id)) throw Error('Select a retained action.');
+    if (!owner || !this.ledger.attendees.includes(owner)) throw Error('Choose an attendee.');
+    if (date && !parseIsoDate(date)) throw Error('Enter a valid calendar date.');
+    this.#commit({...this.#state, edits:{...this.#state.edits, [id]:{owner, date:date || null}}});
+  }
+  view() {
+    const {choices, edits} = this.#state;
+    const groups = this.groups.map(group => {
+      const choice = group.items.length === 1 ? group.key : choices[group.key];
+      const items = group.items.map(item => {
+        const edit = edits[item.id];
+        return {
+          ...item,
+          owner: edit ? {status:'resolved',owner:edit.owner,candidates:[],spokenName:item.owner.spokenName} : item.owner,
+          due: edit ? (edit.date ? {date:edit.date,phrase:'reviewed',kind:'explicit'} : null) : item.due,
+          edited: Boolean(edit),
+          kept: choice === 'all' || choice === item.id
+        };
+      });
+      const active = items.filter(a => a.kept);
+      const issue = !choice ? 'Conflict' : active.find(a => !a.owner.owner) ? 'Owner needed' : '';
+      return {key:group.key, items, active, choice, issue};
+    });
+    const actions = groups.flatMap(g => g.active);
+    const pending = groups.filter(g => g.issue);
+    const ready = pending.length === 0 && actions.length > 0;
+    const drafts = buildDrafts({...this.ledger,actions}).map(d =>
+      this.#approver && ready ? approveDraft(d,this.#approver) : d);
+    return {groups, actions, pending, ready, drafts:scrub(drafts)};
+  }
+  approve(name) {
+    if (!this.view().ready) throw Error('Resolve the open items first.');
+    if (!name.trim() || name.length > 80 || /[\r\n]/.test(name)) throw Error('Enter the reviewer name.');
+    this.#approver = name.trim();
+    return this.pack();
+  }
+  pack() {
+    const {ready,groups,drafts} = this.view();
+    if (!ready || !this.#approver) throw Error('Approval required.');
+    const lines = items => items.map(c => c.lineNumber);
+    return scrub({
+      version:1, meeting:this.ledger.title, date:this.ledger.date,
+      approvedBy:this.#approver, drafts,
+      decisions:this.ledger.decisions.map(d => ({text:d.text,lines:lines(d.citations)})),
+      review:groups.map(g => ({
+        retained:g.active.map(a => a.id),
+        sources:g.items.map((a,i) => {
+          const original = this.groups.find(t => t.key === g.key).items[i];
+          return {id:a.id, task:a.text, lines:lines(a.citations),
+            recorded:{owner:original.owner.owner, date:original.due?.date ?? null},
+            reviewed:a.kept ? {owner:a.owner.owner, date:a.due?.date ?? null} : null};
+        })
+      }))
+    });
   }
 }
 
-function resolve(keepId, name) {
-  state.resolvedKeep = keepId;
-  state.selected = keepId;
-  announce("Conflict resolved. " + name + " owns the migration report.");
-  render();
+return {groupActions, Review};
+})();
+const sample = "Title: Weekly platform sync\nDate: 2026-12-15\nAttendees: Priya Nair, Marcus Lee, Elena Brooks, Alex Chen, Alex Rivera\n\n[00:01] Priya Nair: We decided to freeze schema changes until January.\n[00:03] Priya Nair: Priya will send the migration report by Friday.\n[00:05] Marcus Lee: I will draft the rollback plan by tomorrow.\n[00:07] Priya Nair: Can Elena handle the vendor call by Thursday?\n[00:09] Elena Brooks: Someone should rotate the staging credentials by Wednesday.\n[00:11] Marcus Lee: We could revisit pricing next quarter.\n[00:12] Priya Nair: We agreed to keep the current database through March.\n[00:14] Elena Brooks: Marcus will send the migration report by Monday.\n[00:15] Marcus Lee: Alex will update the onboarding doc by Friday.\n[00:16] Priya Nair: Priya will send the migration report by Friday.\n";
+const { Review } = modules.review;
+const { redact } = modules.privacy;
+const $ = id => document.getElementById(id);
+const label = (count, noun) => count+' '+noun+(count===1?'':'s');
+const pad = value => String(value).padStart(2,'0');
+function el(tag, text='', cls='') {
+  const node = document.createElement(tag);
+  node.className = cls;
+  node.textContent = redact(text);
+  return node;
 }
-
-Array.prototype.forEach.call(document.querySelectorAll(".preset"), function (btn) {
-  btn.addEventListener("click", function () {
-    state.preset = btn.getAttribute("data-preset");
-    state.selected = null;
-    state.resolvedKeep = null;
-    Array.prototype.forEach.call(document.querySelectorAll(".preset"), function (b) {
-      b.setAttribute("aria-pressed", String(b === btn));
-    });
-    announce("Showing " + btn.textContent + ".");
-    render();
+const button = (text, action, cls='') => {
+  const b = el('button',text,cls);
+  b.type = 'button';
+  b.onclick = action;
+  return b;
+};
+const longDate = iso => iso ? new Date(iso+'T00:00:00Z').toLocaleDateString('en-US',
+  {month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}) : 'No date';
+const lines = a => a.citations.map(c => 'L'+c.lineNumber).join(', ');
+const short = () => matchMedia('(max-width:850px)').matches;
+let review, index, decisions;
+function openMeeting(text) {
+  const next = new Review(text);
+  review = next;
+  index = Math.max(0,review.view().groups.findIndex(g => g.issue));
+  decisions = false;
+  const {meeting:m,ledger:l} = review;
+  $('kind').textContent = text.trim()===sample.trim()?'Sample meeting':'Meeting record';
+  $('date').textContent = longDate(m.date);
+  $('title').textContent = redact(m.title || 'Untitled meeting');
+  $('participants').textContent = redact(m.attendees.join('  /  ') || 'Add an Attendees header to verify names.');
+  $('mentions').textContent = label(m.lines.length,'turn')+' · '+l.duplicatesFolded+' repeated';
+  $('decisions').textContent = 'Decisions ('+l.decisions.length+')';
+  $('name').value = '';
+  $('input').value = '';
+  $('letters').replaceChildren();
+  paint();
+}
+function go(to, fromLine=false) {
+  const size = review.groups.length;
+  if (!size) return;
+  index = (to+size)%size;
+  decisions = false;
+  paint();
+  if (short() || fromLine) $('review').focus({preventScroll:true});
+  if (short()) $('review').scrollIntoView({block:'start'});
+  else document.querySelector('.selected')?.scrollIntoView({block:'nearest'});
+}
+function transcript(groups) {
+  const panel = $('transcript');
+  panel.replaceChildren();
+  $('full').setAttribute('aria-pressed',!decisions);
+  $('decisions').setAttribute('aria-pressed',decisions);
+  if (decisions) {
+    for (const d of review.ledger.decisions) {
+      const b = button('',()=>{
+        decisions = false;
+        paint();
+        $('line'+d.citations[0].lineNumber)?.focus();
+      },'turn decided');
+      b.append(el('span',lines(d),'loc'),el('span',d.text,'body'),el('span','↗','marker'));
+      panel.append(b);
+    }
+    if (!panel.childElementCount) panel.append(el('p','No explicit decisions found.','note'));
+    return;
+  }
+  const refs = new Map();
+  groups.forEach((g,i) => g.items.forEach(a => a.citations.forEach(c => {
+    if (!refs.has(c.lineNumber)) refs.set(c.lineNumber,[]);
+    refs.get(c.lineNumber).push({i,excluded:g.choice && !a.kept});
+  })));
+  for (const line of review.meeting.lines) {
+    const matches = refs.get(line.lineNumber) || [];
+    const active = matches.some(m=>m.i===index);
+    const decided = review.ledger.decisions.some(d=>d.citations.some(c=>c.lineNumber===line.lineNumber));
+    const change = () => {
+      const position = matches.findIndex(m=>m.i===index);
+      go(matches[(position+1)%matches.length].i,true);
+    };
+    const row = matches.length ? button('',change) : el('div');
+    row.id = 'line'+line.lineNumber;
+    if (!matches.length) row.tabIndex = -1;
+    row.className = 'turn'+(decided?' decided':'')+(active?' selected':'')+
+      (matches.length && matches.every(m=>m.excluded)?' excluded':'');
+    const time = el('span',line.timestamp || '','loc');
+    time.append(el('span','L'+line.lineNumber));
+    const body = el('span','','body');
+    body.append(el('strong',line.speaker || 'Speaker'),el('span',line.text));
+    row.append(time,body,el('span',matches.length ? [...new Set(matches.map(m=>pad(m.i+1)))].join('/') : decided?'◆':'','marker'));
+    panel.append(row);
+  }
+}
+function editor(a, parent) {
+  const form = el('form','','edit');
+  const title = el('div',lines(a)+(a.edited?'  ·  Edited':'  ·  '+(a.due?.phrase || 'No deadline recorded')),'rowstamp');
+  const select = el('select');
+  select.id = 'owner-'+a.id;
+  select.required = true;
+  select.add(new Option('Choose attendee',''));
+  review.ledger.attendees.forEach((name,i)=>select.add(new Option(redact(name),String(i))));
+  const found = review.ledger.attendees.indexOf(a.owner.owner);
+  select.value = found<0?'':String(found);
+  const owner = el('label','Owner');
+  owner.htmlFor = select.id;
+  form.append(title);
+  if (a.owner.status==='ambiguous') form.append(el('p','Check the first name against '+a.owner.candidates.join(' and ')+'.','note'));
+  if (a.owner.status==='unknown') form.append(el('p',a.owner.spokenName+' is missing from the attendee list.','note'));
+  if (!review.ledger.attendees.length) form.append(el('p','Open the transcript again with an Attendees header.','note'));
+  form.append(owner,select);
+  const pair = el('div','','pair');
+  const due = el('label','Due date');
+  const date = el('input');
+  date.type = 'date';
+  date.id = 'date-'+a.id;
+  date.value = a.due?.date || '';
+  due.append(date);
+  const save = el('button','Save changes');
+  save.id = 'edit-'+a.id;
+  pair.append(due,save);
+  form.append(pair);
+  form.onsubmit = event=>{
+    event.preventDefault();
+    try {
+      review.edit(a.id,review.ledger.attendees[Number(select.value)],date.value);
+      paint('Saved. Drafts updated.');
+      $('pending').focus({preventScroll:true});
+    } catch(error) { $('message').textContent = error.message; }
+  };
+  parent.append(form);
+}
+function paint(message='') {
+  const {groups,pending,ready,actions} = review.view();
+  const current = groups[index];
+  $('message').textContent = message;
+  $('order').textContent = pending.length+' open';
+  $('undo').disabled = !review.canUndo;
+  $('prev').disabled = $('next').disabled = groups.length < 2;
+  $('pending').textContent = ready ? 'Review drafts ↗' : 'Next open ('+pending.length+') →';
+  $('pending').disabled = $('drafts').disabled = !groups.length;
+  $('drafts').textContent = review.approved?'Approved drafts ↗':'Review drafts ↗';
+  $('index').replaceChildren();
+  groups.forEach((g,i)=>{
+    const b = button(pad(i+1),()=>go(i),g.issue?'open':'');
+    b.title = redact(g.items[0].text);
+    b.setAttribute('aria-label','Action '+(i+1)+', '+b.title+', '+(g.issue || 'assigned'));
+    b.setAttribute('aria-pressed',i===index);
+    $('index').append(b);
   });
-});
-Array.prototype.forEach.call(document.querySelectorAll(".filter"), function (btn) {
-  btn.addEventListener("click", function () {
-    state.filter = btn.getAttribute("data-filter");
-    Array.prototype.forEach.call(document.querySelectorAll(".filter"), function (b) {
-      b.setAttribute("aria-pressed", String(b === btn));
-    });
-    render();
+  transcript(groups);
+  const item = $('item');
+  item.replaceChildren();
+  if (!current) {
+    item.append(el('h2','No explicit actions'),el('p','Try a sentence like “I will send the notes by Friday.”'));
+    return;
+  }
+  const {key,choice,issue,items,active} = current;
+  item.append(el('div',issue || (active.some(a=>!a.due)?'Assigned · No deadline':'Assigned'),issue?'badge':'badge ok'),
+    el('h2',items[0].text));
+  if (items.length>1) {
+    item.append(el('p','These passages disagree. Choose the commitment to keep or retain them as separate tasks.'));
+    const pick = value=>{
+      review.choose(key,value);
+      paint('Choice saved. All sources remain in the review.');
+      $('pending').focus({preventScroll:true});
+    };
+    for (const a of items) {
+      const b = button('',()=>pick(a.id),'choice');
+      b.id = 'pick-'+a.id;
+      b.setAttribute('aria-pressed',choice===a.id);
+      const copy = el('span');
+      copy.append(el('span',lines(a),'rowstamp'),el('b',a.owner.owner || 'Owner needed'),el('span',longDate(a.due?.date)));
+      if (a.text!==items[0].text) copy.append(el('span',a.text,'rowstamp'));
+      b.append(copy,el('span',choice===a.id?'Kept ✓':'Keep'));
+      item.append(b);
+    }
+    const both = button(choice==='all'?'Keeping all ✓':'Keep as separate tasks',()=>pick('all'));
+    both.id = 'separate';
+    item.append(both);
+  }
+  for (const a of active) editor(a,item);
+  $('hint').textContent = label(actions.length,'retained task')+' · '+actions.filter(a=>!a.due).length+' without a date'+
+    '. J and K move between actions.';
+}
+function showDrafts() {
+  const {ready,pending,drafts} = review.view();
+  $('notice').textContent = review.approved?'Approved by '+drafts[0].approvedBy+'. Ready to save.':
+    ready?'Read each draft before approving. Check owners, source references and dates.':
+    'Resolve '+label(pending.length,'open item')+' before approval. Disputed tasks are omitted until you choose.';
+  $('letters').replaceChildren();
+  drafts.forEach((d,i)=>{
+    const letter = el('details');
+    letter.open = i===0;
+    letter.append(el('summary',(d.recipient || 'Unassigned')+'  ·  '+label(d.actionIds.length,'task')),
+      el('pre',d.subject+'\n\n'+d.body));
+    $('letters').append(letter);
   });
+  $('sign').hidden = review.approved;
+  $('approve').disabled = $('name').disabled = !ready;
+  $('downloads').hidden = !review.approved;
+  if (!$('outbox').open) $('outbox').showModal();
+  $('outbox').scrollTop = 0;
+}
+function download(asText) {
+  const pack = review.pack();
+  const content = asText ? 'Approved by '+pack.approvedBy+'\n\n'+pack.drafts.map(d =>
+    'To: '+d.recipient+'\nSubject: '+d.subject+'\n\n'+d.body).join('\n\n***\n\n') : JSON.stringify(pack,null,2);
+  const a = el('a');
+  a.href = URL.createObjectURL(new Blob([content],{type:asText?'text/plain':'application/json'}));
+  a.download = asText?'follow-ups.txt':'meeting-review.json';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+$('save').onclick = ()=>download(false);
+$('saveText').onclick = ()=>download(true);
+$('drafts').onclick = showDrafts;
+$('sign').onsubmit = event=>{
+  event.preventDefault();
+  try { review.approve($('name').value); paint(); showDrafts(); }
+  catch(error) { $('notice').textContent = error.message; }
+};
+$('undo').onclick = ()=>{ review.undo(); paint('Change undone. Review the drafts again.'); };
+$('prev').onclick = ()=>go(index-1);
+$('next').onclick = ()=>go(index+1);
+$('pending').onclick = ()=>{
+  const {pending,groups} = review.view();
+  if (!pending.length) return showDrafts();
+  go(groups.indexOf(pending.find(g=>groups.indexOf(g)>index) || pending[0]));
+};
+$('toText').onclick = event=>{
+  event.preventDefault();
+  decisions = false;
+  paint();
+  const row = document.querySelector('.selected') || $('transcript');
+  row.scrollIntoView({block:'center'});
+  row.focus({preventScroll:true});
+};
+$('full').onclick = ()=>{ decisions = false; paint(); };
+$('decisions').onclick = ()=>{ decisions = true; paint(); };
+$('open').onclick = ()=>{ $('problem').textContent=''; $('entry').showModal(); $('input').focus(); };
+$('sample').onclick = ()=>{ $('input').value=sample; };
+$('start').onsubmit = event=>{
+  event.preventDefault();
+  try { openMeeting($('input').value); $('entry').close(); window.scrollTo(0,0); }
+  catch(error) { $('problem').textContent=error.message; }
+};
+for (const x of document.querySelectorAll('[data-close]')) x.onclick = ()=>x.closest('dialog').close();
+document.addEventListener('keydown',event=>{
+  if (event.target.matches('input,textarea,select') || document.querySelector('dialog[open]') ||
+      event.metaKey || event.ctrlKey || event.altKey) return;
+  if (['j','k'].includes(event.key)) go(index+(event.key==='j'?1:-1));
 });
+openMeeting(sample);
 
-render();
-</script>
+})();</script>
 </body>
 </html>
