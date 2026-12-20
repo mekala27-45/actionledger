@@ -19,7 +19,7 @@ Under **New transcript**, choose an example, select **Load sample**, then **Open
 
 ## Review rules
 
-The transcript stays unchanged. Each group of connected conflicts must be resolved by retaining a single alternative or keeping all as separate tasks. An omitted alternative stays in the JSON audit with its source line numbers. Unresolved groups are excluded from previews. Every retained task needs an owner for approval. Dates are optional. Save changes before switching actions. Edits, a changed conflict choice or undo clear approval. Undo keeps up to 100 saved changes in the tab.
+The transcript stays unchanged. Each group of connected conflicts must be resolved by retaining a single alternative or keeping all as separate tasks. An omitted alternative stays in the JSON audit with its source line numbers. Unresolved groups are excluded from previews. Every retained task needs an owner for approval. Dates are optional. Unsaved owner and date changes stay in the current tab as you switch actions. Choose **Review edits** to return to the first pending change. Save or discard each one before reviewing the drafts, switching which tasks to keep or undoing a saved change. Editing an approved draft clears sign-off immediately, even if you later discard the edit. Edits, a changed conflict choice or undo clear approval. Undo keeps up to 100 saved changes in the tab.
 
 A typed reviewer name records local sign-off. It provides no identity verification. The app cannot send a message. Closing or refreshing clears the session. Previously downloaded copies remain on disk.
 

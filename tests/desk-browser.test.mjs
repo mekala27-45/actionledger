@@ -37,6 +37,27 @@ function exercise() {
   get('approve').click();
   check(!get('downloads').hidden && get('notice').textContent.includes('Reviewer'),'approval');
   get('outbox').querySelector('[data-close]').click();
+  function change(id,value) {
+    get(id).value=value;
+    get(id).dispatchEvent(new doc.defaultView.Event('input',{bubbles:true}));
+  }
+  change('owner-a6','4');
+  check(get('downloads').hidden && get('drafts').textContent==='Review edits (1)','editing revokes approval');
+  get('prev').click();
+  change('date-a4','2026-12-31');
+  get('drafts').click();
+  check(!get('outbox').open && get('owner-a6').value==='4','return to unsaved owner');
+  get('discard-a6').click();
+  get('drafts').click();
+  check(!get('outbox').open && get('date-a4').value==='2026-12-31','second unsaved deadline');
+  get('edit-a4').click();
+  get('drafts').click();
+  check(get('letters').textContent.includes('2026-12-31') && get('letters').textContent.includes('Alex Chen'),'saved date and discarded owner');
+  check(get('downloads').hidden && !get('approve').disabled,'renew approval');
+  get('name').value='Reviewer';
+  get('approve').click();
+  get('outbox').querySelector('[data-close]').click();
+  get('undo').click();
   get('undo').click();
   get('drafts').click();
   check(get('downloads').hidden && get('approve').disabled,'revocation');
@@ -52,7 +73,9 @@ function exercise() {
     get('sample').click();
     get('start').requestSubmit();
   }
+  change('date-a1','2027-01-01');
   loadExample(1);
+  check(get('date-a1').value!=='2027-01-01' && !get('drafts').textContent.includes('edits'),'replace buffered meeting');
   check(get('order').textContent==='1 open' && get('item').textContent.includes('Alex Rivera'),'ambiguous example');
   loadExample(2);
   get('drafts').click();
