@@ -11,6 +11,12 @@ Open [ActionLedger](https://mekala27-45.github.io/actionledger/) or save `docs/i
 
 Select a numbered passage to open its action. Use J and K to move through the action index. The Decisions tab links back to the transcript. For an annotation with several action numbers, click again to cycle through them. On a phone, use **Read cited lines** to jump between the note and the source.
 
+## Check deadlines across recipients
+
+Open **Review drafts** and expand **Check deadlines**. The list puts the earliest commitment first and undated tasks last. Select a task to return to its cited passage and edit the owner or date. Reopen the drafts to verify the change. The list excludes discarded alternatives and unresolved disputes.
+
+Under **New transcript**, choose an example, select **Load sample**, then **Open meeting**. Onboarding has two attendees named Alex. Release has three dated commitments ready to review. Loading a sample replaces text in the input box. Opening it clears the current meeting and its sign-off.
+
 ## Review rules
 
 The transcript stays unchanged. Each group of connected conflicts must be resolved by retaining a single alternative or keeping all as separate tasks. An omitted alternative stays in the JSON audit with its source line numbers. Unresolved groups are excluded from previews. Every retained task needs an owner for approval. Dates are optional. Save changes before switching actions. Edits, a changed conflict choice or undo clear approval. Undo keeps up to 100 saved changes in the tab.

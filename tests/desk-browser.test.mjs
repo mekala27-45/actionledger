@@ -32,6 +32,7 @@ function exercise() {
   check(get('order').textContent==='0 open','assigned');
   get('pending').click();
   check(!get('approve').disabled && get('letters').children.length===4,'draft count');
+  check(get('dueList').children.length===5 && !get('dueList').textContent.includes('L12'),'only retained tasks');
   get('name').value='Reviewer';
   get('approve').click();
   check(!get('downloads').hidden && get('notice').textContent.includes('Reviewer'),'approval');
@@ -45,6 +46,26 @@ function exercise() {
   get('start').requestSubmit();
   check(!get('title').children.length && get('title').textContent.includes('[email redacted]'),'safe text');
   check(!get('entry').open && get('undo').disabled,'new meeting');
+  function loadExample(i) {
+    get('open').click();
+    get('scenario').value=String(i);
+    get('sample').click();
+    get('start').requestSubmit();
+  }
+  loadExample(1);
+  check(get('order').textContent==='1 open' && get('item').textContent.includes('Alex Rivera'),'ambiguous example');
+  loadExample(2);
+  get('drafts').click();
+  get('schedule').open=true;
+  const rows=get('dueList').children;
+  check(!get('approve').disabled && rows.length===3 && fits(),'clean meeting');
+  check(rows[0].textContent.includes('Marcus Lee') && rows[2].textContent.includes('Priya Nair'),'date order');
+  rows[1].click();
+  check(!get('outbox').open && get('item').textContent.includes('release notes'),'jump to source');
+  get('open').click();
+  get('input').value='Pat: Good morning.';
+  get('start').requestSubmit();
+  check(get('drafts').disabled && get('item').textContent.includes('No explicit actions'),'empty review');
   check(!doc.defaultView.performance.getEntriesByType('resource').some(r=>r.name.startsWith('http')),'remote resource');
   check(fits(),'horizontal overflow');
 }

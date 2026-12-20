@@ -84,6 +84,11 @@ textarea{margin-top:8px;font:14px/1.5 Consolas,monospace;resize:vertical}
 .actions,#downloads,#problem{margin-top:14px}
 .actions{gap:12px}
 .actions input{flex:1}
+#scenario{width:100%;text-overflow:ellipsis}
+#schedule{background:#f3eddf;padding:0 12px}
+.deadline{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px;width:100%;text-align:left;border-top:1px solid var(--rule);padding:10px 4px}
+.deadline small{display:block;font-weight:400;font-size:13px;color:var(--muted)}
+@media(max-width:480px){.deadline{grid-template-columns:1fr;gap:3px}}
 #notice{background:#f6ecd7;padding:12px;margin:14px 0}
 details{border-bottom:1px solid var(--rule);padding:14px 0}
 summary{cursor:pointer;font-weight:600}
@@ -151,6 +156,12 @@ pre{font:16px/1.45 Georgia,serif;white-space:pre-wrap}
     <textarea id="input" required spellcheck="false" autocomplete="off" rows="11" placeholder="Title: Launch review&#10;Date: 2026-12-15&#10;Attendees: Jo Park, Mina Lee&#10;&#10;[00:02] Jo Park: I will send the notes by Friday."></textarea>
     <p class="note">Up to 32,000 characters and 300 lines. Opening a meeting replaces your current review. Pasted text stays in this tab.</p>
     <p id="problem" role="alert"></p>
+    <label for="scenario">Try an example</label>
+    <select id="scenario">
+      <option value="0">Weekly sync · Conflicting deadlines</option>
+      <option value="1">Onboarding · Two people named Alex</option>
+      <option value="2">Release · Ready to review</option>
+    </select>
     <div class="actions"><button type="button" id="sample">Load sample</button><button class="dark">Open meeting →</button></div>
   </form>
 </dialog>
@@ -158,6 +169,10 @@ pre{font:16px/1.45 Georgia,serif;white-space:pre-wrap}
   <div class="eyebrow">Local preview<button data-close>Close ×</button></div>
   <h2 id="outTitle">Follow-up drafts</h2>
   <p id="notice"></p>
+  <details id="schedule">
+    <summary id="scheduleTitle">Check deadlines</summary>
+    <div id="dueList"></div>
+  </details>
   <div id="letters"></div>
   <form id="sign">
     <label for="name">Reviewer name</label>
@@ -1663,7 +1678,7 @@ class Review {
 
 return {groupActions, Review};
 })();
-const sample = "Title: Weekly platform sync\nDate: 2026-12-15\nAttendees: Priya Nair, Marcus Lee, Elena Brooks, Alex Chen, Alex Rivera\n\n[00:01] Priya Nair: We decided to freeze schema changes until January.\n[00:03] Priya Nair: Priya will send the migration report by Friday.\n[00:05] Marcus Lee: I will draft the rollback plan by tomorrow.\n[00:07] Priya Nair: Can Elena handle the vendor call by Thursday?\n[00:09] Elena Brooks: Someone should rotate the staging credentials by Wednesday.\n[00:11] Marcus Lee: We could revisit pricing next quarter.\n[00:12] Priya Nair: We agreed to keep the current database through March.\n[00:14] Elena Brooks: Marcus will send the migration report by Monday.\n[00:15] Marcus Lee: Alex will update the onboarding doc by Friday.\n[00:16] Priya Nair: Priya will send the migration report by Friday.\n";
+const samples = ["Title: Weekly platform sync\nDate: 2026-12-15\nAttendees: Priya Nair, Marcus Lee, Elena Brooks, Alex Chen, Alex Rivera\n\n[00:01] Priya Nair: We decided to freeze schema changes until January.\n[00:03] Priya Nair: Priya will send the migration report by Friday.\n[00:05] Marcus Lee: I will draft the rollback plan by tomorrow.\n[00:07] Priya Nair: Can Elena handle the vendor call by Thursday?\n[00:09] Elena Brooks: Someone should rotate the staging credentials by Wednesday.\n[00:11] Marcus Lee: We could revisit pricing next quarter.\n[00:12] Priya Nair: We agreed to keep the current database through March.\n[00:14] Elena Brooks: Marcus will send the migration report by Monday.\n[00:15] Marcus Lee: Alex will update the onboarding doc by Friday.\n[00:16] Priya Nair: Priya will send the migration report by Friday.\n","Title: Onboarding review\nDate: 2026-12-16\nAttendees: Alex Chen, Alex Rivera, Sam Ortiz\n\nSam Ortiz: We agreed to move standup to nine thirty.\nSam Ortiz: Alex will update the onboarding doc by Friday.\nAlex Chen: Sam will book the training room by tomorrow.\nAlex Rivera: I will draft the buddy program outline by Monday.\n","Title: Release wrap up\nDate: 2026-12-17\nAttendees: Priya Nair, Marcus Lee, Elena Brooks\n\n[00:01] Priya Nair: We decided to ship the release on Tuesday.\n[00:03] Marcus Lee: I will tag the release build by Monday.\n[00:05] Elena Brooks: Elena will publish the release notes by Tuesday.\n[00:07] Priya Nair: Priya will notify support by Wednesday.\n"];
 const { Review } = modules.review;
 const { redact } = modules.privacy;
 const $ = id => document.getElementById(id);
@@ -1692,7 +1707,7 @@ function openMeeting(text) {
   index = Math.max(0,review.view().groups.findIndex(g => g.issue));
   decisions = false;
   const {meeting:m,ledger:l} = review;
-  $('kind').textContent = text.trim()===sample.trim()?'Sample meeting':'Meeting record';
+  $('kind').textContent = samples.some(t=>text.trim()===t.trim())?'Sample meeting':'Meeting record';
   $('date').textContent = longDate(m.date);
   $('title').textContent = redact(m.title || 'Untitled meeting');
   $('participants').textContent = redact(m.attendees.join('  /  ') || 'Add an Attendees header to verify names.');
@@ -1701,6 +1716,10 @@ function openMeeting(text) {
   $('name').value = '';
   $('input').value = '';
   $('letters').replaceChildren();
+  $('dueList').replaceChildren();
+  $('schedule').open = false;
+  $('downloads').hidden = true;
+  $('notice').textContent = '';
   paint();
 }
 function go(to, fromLine=false) {
@@ -1848,8 +1867,28 @@ function paint(message='') {
   $('hint').textContent = label(actions.length,'retained task')+' · '+actions.filter(a=>!a.due).length+' without a date'+
     '. J and K move between actions.';
 }
+// Keep the cross-recipient view on the same retained actions as the drafts.
+function showSchedule(actions,groups) {
+  const rows = actions.slice().sort((a,b)=>
+    (a.due?.date ?? 'z').localeCompare(b.due?.date ?? 'z'));
+  const undated = rows.filter(a=>!a.due).length;
+  $('schedule').hidden = !rows.length;
+  $('scheduleTitle').textContent = 'Check deadlines · '+label(rows.length,'task')+
+    (undated ? ' · '+undated+' undated' : '');
+  $('dueList').replaceChildren(...rows.map(a=>{
+    const row = button('',()=>{
+      $('outbox').close();
+      go(groups.findIndex(g=>g.active.includes(a)),true);
+    },'deadline');
+    const copy = el('span');
+    copy.append(el('strong',a.text),el('small',(a.owner.owner || 'Owner needed')+' · '+lines(a)));
+    row.append(el('span',longDate(a.due?.date),'rowstamp'),copy);
+    return row;
+  }));
+}
 function showDrafts() {
-  const {ready,pending,drafts} = review.view();
+  const {ready,pending,drafts,actions,groups} = review.view();
+  showSchedule(actions,groups);
   $('notice').textContent = review.approved?'Approved by '+drafts[0].approvedBy+'. Ready to save.':
     ready?'Read each draft before approving. Check owners, source references and dates.':
     'Resolve '+label(pending.length,'open item')+' before approval. Disputed tasks are omitted until you choose.';
@@ -1904,7 +1943,10 @@ $('toText').onclick = event=>{
 $('full').onclick = ()=>{ decisions = false; paint(); };
 $('decisions').onclick = ()=>{ decisions = true; paint(); };
 $('open').onclick = ()=>{ $('problem').textContent=''; $('entry').showModal(); $('input').focus(); };
-$('sample').onclick = ()=>{ $('input').value=sample; };
+$('sample').onclick = ()=>{
+  $('input').value = samples[Number($('scenario').value)];
+  $('problem').textContent = '';
+};
 $('start').onsubmit = event=>{
   event.preventDefault();
   try { openMeeting($('input').value); $('entry').close(); window.scrollTo(0,0); }
@@ -1916,7 +1958,7 @@ document.addEventListener('keydown',event=>{
       event.metaKey || event.ctrlKey || event.altKey) return;
   if (['j','k'].includes(event.key)) go(index+(event.key==='j'?1:-1));
 });
-openMeeting(sample);
+openMeeting(samples[0]);
 
 })();</script>
 </body>

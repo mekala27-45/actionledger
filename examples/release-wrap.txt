@@ -1,0 +1,8 @@
+Title: Release wrap up
+Date: 2026-12-17
+Attendees: Priya Nair, Marcus Lee, Elena Brooks
+
+[00:01] Priya Nair: We decided to ship the release on Tuesday.
+[00:03] Marcus Lee: I will tag the release build by Monday.
+[00:05] Elena Brooks: Elena will publish the release notes by Tuesday.
+[00:07] Priya Nair: Priya will notify support by Wednesday.

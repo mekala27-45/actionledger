@@ -77,6 +77,11 @@ textarea{margin-top:8px;font:14px/1.5 Consolas,monospace;resize:vertical}
 .actions,#downloads,#problem{margin-top:14px}
 .actions{gap:12px}
 .actions input{flex:1}
+#scenario{width:100%;text-overflow:ellipsis}
+#schedule{background:#f3eddf;padding:0 12px}
+.deadline{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px;width:100%;text-align:left;border-top:1px solid var(--rule);padding:10px 4px}
+.deadline small{display:block;font-weight:400;font-size:13px;color:var(--muted)}
+@media(max-width:480px){.deadline{grid-template-columns:1fr;gap:3px}}
 #notice{background:#f6ecd7;padding:12px;margin:14px 0}
 details{border-bottom:1px solid var(--rule);padding:14px 0}
 summary{cursor:pointer;font-weight:600}

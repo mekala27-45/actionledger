@@ -24,9 +24,11 @@ function bundle(name, source) {
 }
 const source = ['models','privacy','dates','transcript','extract','ledger','summary']
   .map(name => bundle(name,stripTypeScriptTypes(read('../src/'+name+'.ts')))).join('');
-const sample = JSON.stringify(read('review.txt')).replaceAll('<','\\u003c');
+const samples = JSON.stringify([
+  read('review.txt'), read('../examples/ambiguous-owners.txt'), read('../examples/release-wrap.txt')
+]).replaceAll('<','\\u003c');
 const script = "(()=>{ 'use strict';\nconst modules = Object.create(null);\n"+source+
-  bundle('review',read('review.mjs'))+'const sample = '+sample+';\n'+read('ui.js')+'\n})();';
+  bundle('review',read('review.mjs'))+'const samples = '+samples+';\n'+read('ui.js')+'\n})();';
 new Script(script);
 if (/<\/script/i.test(script)) throw Error('Unexpected script boundary');
 const html = read('page.html').replace('/* STYLE */',()=>read('style.css')).replace('/* APP */',()=>script);

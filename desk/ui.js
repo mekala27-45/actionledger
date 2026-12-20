@@ -26,7 +26,7 @@ function openMeeting(text) {
   index = Math.max(0,review.view().groups.findIndex(g => g.issue));
   decisions = false;
   const {meeting:m,ledger:l} = review;
-  $('kind').textContent = text.trim()===sample.trim()?'Sample meeting':'Meeting record';
+  $('kind').textContent = samples.some(t=>text.trim()===t.trim())?'Sample meeting':'Meeting record';
   $('date').textContent = longDate(m.date);
   $('title').textContent = redact(m.title || 'Untitled meeting');
   $('participants').textContent = redact(m.attendees.join('  /  ') || 'Add an Attendees header to verify names.');
@@ -35,6 +35,10 @@ function openMeeting(text) {
   $('name').value = '';
   $('input').value = '';
   $('letters').replaceChildren();
+  $('dueList').replaceChildren();
+  $('schedule').open = false;
+  $('downloads').hidden = true;
+  $('notice').textContent = '';
   paint();
 }
 function go(to, fromLine=false) {
@@ -182,8 +186,28 @@ function paint(message='') {
   $('hint').textContent = label(actions.length,'retained task')+' · '+actions.filter(a=>!a.due).length+' without a date'+
     '. J and K move between actions.';
 }
+// Keep the cross-recipient view on the same retained actions as the drafts.
+function showSchedule(actions,groups) {
+  const rows = actions.slice().sort((a,b)=>
+    (a.due?.date ?? 'z').localeCompare(b.due?.date ?? 'z'));
+  const undated = rows.filter(a=>!a.due).length;
+  $('schedule').hidden = !rows.length;
+  $('scheduleTitle').textContent = 'Check deadlines · '+label(rows.length,'task')+
+    (undated ? ' · '+undated+' undated' : '');
+  $('dueList').replaceChildren(...rows.map(a=>{
+    const row = button('',()=>{
+      $('outbox').close();
+      go(groups.findIndex(g=>g.active.includes(a)),true);
+    },'deadline');
+    const copy = el('span');
+    copy.append(el('strong',a.text),el('small',(a.owner.owner || 'Owner needed')+' · '+lines(a)));
+    row.append(el('span',longDate(a.due?.date),'rowstamp'),copy);
+    return row;
+  }));
+}
 function showDrafts() {
-  const {ready,pending,drafts} = review.view();
+  const {ready,pending,drafts,actions,groups} = review.view();
+  showSchedule(actions,groups);
   $('notice').textContent = review.approved?'Approved by '+drafts[0].approvedBy+'. Ready to save.':
     ready?'Read each draft before approving. Check owners, source references and dates.':
     'Resolve '+label(pending.length,'open item')+' before approval. Disputed tasks are omitted until you choose.';
@@ -238,7 +262,10 @@ $('toText').onclick = event=>{
 $('full').onclick = ()=>{ decisions = false; paint(); };
 $('decisions').onclick = ()=>{ decisions = true; paint(); };
 $('open').onclick = ()=>{ $('problem').textContent=''; $('entry').showModal(); $('input').focus(); };
-$('sample').onclick = ()=>{ $('input').value=sample; };
+$('sample').onclick = ()=>{
+  $('input').value = samples[Number($('scenario').value)];
+  $('problem').textContent = '';
+};
 $('start').onsubmit = event=>{
   event.preventDefault();
   try { openMeeting($('input').value); $('entry').close(); window.scrollTo(0,0); }
@@ -250,4 +277,4 @@ document.addEventListener('keydown',event=>{
       event.metaKey || event.ctrlKey || event.altKey) return;
   if (['j','k'].includes(event.key)) go(index+(event.key==='j'?1:-1));
 });
-openMeeting(sample);
+openMeeting(samples[0]);
