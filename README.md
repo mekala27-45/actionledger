@@ -2,6 +2,8 @@
 
 Meeting notes and action item generator in TypeScript. A transcript goes in, a ledger comes out: decisions, action items with owners and due dates, conflicts that need a human call, and follow up drafts that stay drafts until a person approves them. Every item cites the transcript lines it came from.
 
+Live demo: https://mekala27-45.github.io/actionledger/
+
 ## Problem and user
 
 Meeting notes fail in predictable ways. A commitment gets said twice with two different owners, and both people assume the other one has it. A due date moves mid meeting and nobody notices which date won. An action lands on a first name shared by two attendees. A summary states all of it confidently, with no way to check the source without rewatching the recording.
