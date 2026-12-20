@@ -111,3 +111,6 @@ pre{font:16px/1.45 Georgia,serif;white-space:pre-wrap}
   #prev,#next{padding:9px}
   .actions{flex-wrap:wrap}
 }
+
+.buffered:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--pencil)}
+.buffered button{border:0;padding:8px 0;text-decoration:underline;height:auto;margin:0}

@@ -59,6 +59,7 @@ export class Review {
   }
   get canUndo() { return this.#history.length > 0; }
   get approved() { return Boolean(this.#approver); }
+  revoke() { this.#approver = ''; }
   #commit(next) {
     this.#history.push(this.#state);
     if (this.#history.length > 100) this.#history.shift();

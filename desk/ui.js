@@ -20,8 +20,24 @@ const longDate = iso => iso ? new Date(iso+'T00:00:00Z').toLocaleDateString('en-
 const lines = a => a.citations.map(c => 'L'+c.lineNumber).join(', ');
 const short = () => matchMedia('(max-width:850px)').matches;
 let review, index, decisions;
+// Keep buffer keys local to one transcript. Choices and undo can retire action
+// IDs, so finish or discard buffered fields before changing membership.
+const buffers = new Map();
+function refreshBuffers() {
+  $('drafts').textContent = buffers.size ? 'Review edits ('+buffers.size+')' :
+    review.approved ? 'Approved drafts ↗' : 'Review drafts ↗';
+}
+function visitBuffer() {
+  if (!buffers.size) return false;
+  const [id,entry] = buffers.entries().next().value;
+  go(entry.index);
+  $('message').textContent = 'Save or discard this edit to continue.';
+  $('edit-'+id).focus();
+  return true;
+}
 function openMeeting(text) {
   const next = new Review(text);
+  buffers.clear();
   review = next;
   index = Math.max(0,review.view().groups.findIndex(g => g.issue));
   decisions = false;
@@ -123,11 +139,44 @@ function editor(a, parent) {
   save.id = 'edit-'+a.id;
   pair.append(due,save);
   form.append(pair);
+  const discard = button('Discard edit',()=>{
+    buffers.delete(a.id);
+    paint('Unsaved changes discarded.');
+    $('owner-'+a.id).focus();
+  });
+  discard.id = 'discard-'+a.id;
+  const pending = el('div','','buffered');
+  pending.append(el('span','Unsaved changes'),discard);
+  form.append(pending);
+  pending.hidden = !buffers.has(a.id);
+  const savedOwner = select.value, savedDate = date.value;
+  const buffered = buffers.get(a.id);
+  if (buffered) {
+    select.value = buffered.owner;
+    date.value = buffered.date;
+  }
+  function track() {
+    if (select.value === savedOwner && date.value === savedDate && !date.validity.badInput) {
+      buffers.delete(a.id);
+    } else {
+      buffers.set(a.id,{index,owner:select.value,date:date.value});
+      if (review.approved) {
+        review.revoke();
+        $('name').value = '';
+        $('message').textContent = 'Approval cleared. Review the drafts again after editing.';
+        $('downloads').hidden = true;
+      }
+    }
+    pending.hidden = !buffers.has(a.id);
+    refreshBuffers();
+  }
+  form.oninput = form.onchange = track;
   form.onsubmit = event=>{
     event.preventDefault();
     try {
       review.edit(a.id,review.ledger.attendees[Number(select.value)],date.value);
-      paint('Saved. Drafts updated.');
+      buffers.delete(a.id);
+      paint(buffers.size ? 'Saved. More edits are waiting.' : 'Saved. Drafts updated.');
       $('pending').focus({preventScroll:true});
     } catch(error) { $('message').textContent = error.message; }
   };
@@ -142,7 +191,7 @@ function paint(message='') {
   $('prev').disabled = $('next').disabled = groups.length < 2;
   $('pending').textContent = ready ? 'Review drafts ↗' : 'Next open ('+pending.length+') →';
   $('pending').disabled = $('drafts').disabled = !groups.length;
-  $('drafts').textContent = review.approved?'Approved drafts ↗':'Review drafts ↗';
+  refreshBuffers();
   $('index').replaceChildren();
   groups.forEach((g,i)=>{
     const b = button(pad(i+1),()=>go(i),g.issue?'open':'');
@@ -164,6 +213,7 @@ function paint(message='') {
   if (items.length>1) {
     item.append(el('p','These passages disagree. Choose the commitment to keep or retain them as separate tasks.'));
     const pick = value=>{
+      if (visitBuffer()) return;
       review.choose(key,value);
       paint('Choice saved. All sources remain in the review.');
       $('pending').focus({preventScroll:true});
@@ -206,6 +256,7 @@ function showSchedule(actions,groups) {
   }));
 }
 function showDrafts() {
+  if (visitBuffer()) return;
   const {ready,pending,drafts,actions,groups} = review.view();
   showSchedule(actions,groups);
   $('notice').textContent = review.approved?'Approved by '+drafts[0].approvedBy+'. Ready to save.':
@@ -243,7 +294,7 @@ $('sign').onsubmit = event=>{
   try { review.approve($('name').value); paint(); showDrafts(); }
   catch(error) { $('notice').textContent = error.message; }
 };
-$('undo').onclick = ()=>{ review.undo(); paint('Change undone. Review the drafts again.'); };
+$('undo').onclick = ()=>{ if (visitBuffer()) return; review.undo(); paint('Change undone. Review the drafts again.'); };
 $('prev').onclick = ()=>go(index-1);
 $('next').onclick = ()=>go(index+1);
 $('pending').onclick = ()=>{
