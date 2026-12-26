@@ -121,6 +121,12 @@ pre{font:16px/1.45 Georgia,serif;white-space:pre-wrap}
 
 .buffered:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--pencil)}
 .buffered button{border:0;padding:8px 0;text-decoration:underline;height:auto;margin:0}
+
+#deadlineFilters{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 10px}
+#deadlineFilters button{font-size:13px;border:1px solid var(--rule);border-radius:20px;min-height:44px;background:var(--sheet)}
+#deadlineFilters button[aria-pressed=true]{color:white;background:var(--blue);border-color:var(--blue)}
+#deadlineHint{margin:8px 0 14px;color:var(--muted);font-size:14px}
+@media(max-width:480px){#deadlineFilters button{flex:auto;padding:7px 9px}}
 </style>
 </head>
 <body>
@@ -174,6 +180,8 @@ pre{font:16px/1.45 Georgia,serif;white-space:pre-wrap}
   <p id="notice"></p>
   <details id="schedule">
     <summary id="scheduleTitle">Check deadlines</summary>
+    <div id="deadlineFilters" role="group" aria-label="Filter deadline review"></div>
+    <p id="deadlineHint" role="status"></p>
     <div id="dueList"></div>
   </details>
   <div id="letters"></div>
@@ -1680,7 +1688,27 @@ class Review {
   }
 }
 
-return {groupActions, Review};
+// Include only retained actions from Review.view(). Missing dates and
+// unresolved owners are separate from genuine same-day assignments.
+function deadlineGroups(actions) {
+  const buckets = new Map();
+  for (const a of actions) {
+    const owner = a.owner.owner;
+    if (!owner || !a.due?.date) continue;
+    const key = JSON.stringify([owner,a.due.date]);
+    if (!buckets.has(key)) buckets.set(key,[]);
+    buckets.get(key).push(a);
+  }
+  const shared = new Set([...buckets.values()].filter(items=>items.length>1).flat());
+  return {
+    all: actions,
+    same: actions.filter(a=>shared.has(a)),
+    undated: actions.filter(a=>!a.due?.date),
+    unassigned: actions.filter(a=>!a.owner.owner),
+  };
+}
+
+return {groupActions, Review, deadlineGroups};
 })();
 const samples = ["Title: Weekly platform sync\nDate: 2026-12-15\nAttendees: Priya Nair, Marcus Lee, Elena Brooks, Alex Chen, Alex Rivera\n\n[00:01] Priya Nair: We decided to freeze schema changes until January.\n[00:03] Priya Nair: Priya will send the migration report by Friday.\n[00:05] Marcus Lee: I will draft the rollback plan by tomorrow.\n[00:07] Priya Nair: Can Elena handle the vendor call by Thursday?\n[00:09] Elena Brooks: Someone should rotate the staging credentials by Wednesday.\n[00:11] Marcus Lee: We could revisit pricing next quarter.\n[00:12] Priya Nair: We agreed to keep the current database through March.\n[00:14] Elena Brooks: Marcus will send the migration report by Monday.\n[00:15] Marcus Lee: Alex will update the onboarding doc by Friday.\n[00:16] Priya Nair: Priya will send the migration report by Friday.\n","Title: Onboarding review\nDate: 2026-12-16\nAttendees: Alex Chen, Alex Rivera, Sam Ortiz\n\nSam Ortiz: We agreed to move standup to nine thirty.\nSam Ortiz: Alex will update the onboarding doc by Friday.\nAlex Chen: Sam will book the training room by tomorrow.\nAlex Rivera: I will draft the buddy program outline by Monday.\n","Title: Release wrap up\nDate: 2026-12-17\nAttendees: Priya Nair, Marcus Lee, Elena Brooks\n\n[00:01] Priya Nair: We decided to ship the release on Tuesday.\n[00:03] Marcus Lee: I will tag the release build by Monday.\n[00:05] Elena Brooks: Elena will publish the release notes by Tuesday.\n[00:07] Priya Nair: Priya will notify support by Wednesday.\n"];
 const { Review } = modules.review;
@@ -1929,7 +1957,27 @@ function showSchedule(actions,groups) {
   $('schedule').hidden = !rows.length;
   $('scheduleTitle').textContent = 'Check deadlines · '+label(rows.length,'task')+
     (undated ? ' · '+undated+' undated' : '');
-  $('dueList').replaceChildren(...rows.map(a=>{
+  const sets = modules.review.deadlineGroups(rows);
+  const names = {all:'All tasks',same:'Same owner & day',undated:'Date missing',unassigned:'Owner missing'};
+  const filters = $('deadlineFilters');
+  filters.replaceChildren();
+  for (const [key,name] of Object.entries(names)) {
+    const chip = button(name+' · '+sets[key].length,()=>filter(key));
+    chip.dataset.filter = key;
+    chip.disabled = !sets[key].length;
+    chip.setAttribute('aria-controls','dueList');
+    filters.append(chip);
+  }
+  function filter(key) {
+    for (const chip of filters.children) {
+      chip.setAttribute('aria-pressed',String(chip.dataset.filter===key));
+    }
+    $('deadlineHint').textContent = label(sets[key].length,'task')+' shown. '+
+      (key==='same'?'These tasks share an owner and a due date. Check whether the timing works.':
+        'Filtering leaves drafts and approvals unchanged.');
+    $('dueList').replaceChildren(...sets[key].map(deadline));
+  }
+  function deadline(a) {
     const row = button('',()=>{
       $('outbox').close();
       go(groups.findIndex(g=>g.active.includes(a)),true);
@@ -1938,7 +1986,8 @@ function showSchedule(actions,groups) {
     copy.append(el('strong',a.text),el('small',(a.owner.owner || 'Owner needed')+' · '+lines(a)));
     row.append(el('span',longDate(a.due?.date),'rowstamp'),copy);
     return row;
-  }));
+  }
+  filter('all');
 }
 function showDrafts() {
   if (visitBuffer()) return;

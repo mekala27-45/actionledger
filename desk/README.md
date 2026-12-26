@@ -11,6 +11,10 @@ Open [ActionLedger](https://mekala27-45.github.io/actionledger/) or save `docs/i
 
 Select a numbered passage to open its action. Use J and K to move through the action index. The Decisions tab links back to the transcript. For an annotation with several action numbers, click again to cycle through them. On a phone, use **Read cited lines** to jump between the note and the source.
 
+## Review deadline collisions
+
+In **Review drafts**, expand **Check deadlines**. Choose **Same owner & day** to review tasks that share both a resolved owner and a date. Missing dates and owners have separate filters. A task can appear under both missing fields. The counts describe tasks, not pairs. A shared deadline is a prompt for review, not a workload estimate. The filters only change the visible list. They do not remove work from drafts or change approval.
+
 ## Check deadlines across recipients
 
 Open **Review drafts** and expand **Check deadlines**. The list puts the earliest commitment first and undated tasks last. Select a task to return to its cited passage and edit the owner or date. Reopen the drafts to verify the change. The list excludes discarded alternatives and unresolved disputes.

@@ -244,7 +244,27 @@ function showSchedule(actions,groups) {
   $('schedule').hidden = !rows.length;
   $('scheduleTitle').textContent = 'Check deadlines · '+label(rows.length,'task')+
     (undated ? ' · '+undated+' undated' : '');
-  $('dueList').replaceChildren(...rows.map(a=>{
+  const sets = modules.review.deadlineGroups(rows);
+  const names = {all:'All tasks',same:'Same owner & day',undated:'Date missing',unassigned:'Owner missing'};
+  const filters = $('deadlineFilters');
+  filters.replaceChildren();
+  for (const [key,name] of Object.entries(names)) {
+    const chip = button(name+' · '+sets[key].length,()=>filter(key));
+    chip.dataset.filter = key;
+    chip.disabled = !sets[key].length;
+    chip.setAttribute('aria-controls','dueList');
+    filters.append(chip);
+  }
+  function filter(key) {
+    for (const chip of filters.children) {
+      chip.setAttribute('aria-pressed',String(chip.dataset.filter===key));
+    }
+    $('deadlineHint').textContent = label(sets[key].length,'task')+' shown. '+
+      (key==='same'?'These tasks share an owner and a due date. Check whether the timing works.':
+        'Filtering leaves drafts and approvals unchanged.');
+    $('dueList').replaceChildren(...sets[key].map(deadline));
+  }
+  function deadline(a) {
     const row = button('',()=>{
       $('outbox').close();
       go(groups.findIndex(g=>g.active.includes(a)),true);
@@ -253,7 +273,8 @@ function showSchedule(actions,groups) {
     copy.append(el('strong',a.text),el('small',(a.owner.owner || 'Owner needed')+' · '+lines(a)));
     row.append(el('span',longDate(a.due?.date),'rowstamp'),copy);
     return row;
-  }));
+  }
+  filter('all');
 }
 function showDrafts() {
   if (visitBuffer()) return;
