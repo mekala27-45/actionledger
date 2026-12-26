@@ -114,3 +114,9 @@ pre{font:16px/1.45 Georgia,serif;white-space:pre-wrap}
 
 .buffered:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--pencil)}
 .buffered button{border:0;padding:8px 0;text-decoration:underline;height:auto;margin:0}
+
+#deadlineFilters{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 10px}
+#deadlineFilters button{font-size:13px;border:1px solid var(--rule);border-radius:20px;min-height:44px;background:var(--sheet)}
+#deadlineFilters button[aria-pressed=true]{color:white;background:var(--blue);border-color:var(--blue)}
+#deadlineHint{margin:8px 0 14px;color:var(--muted);font-size:14px}
+@media(max-width:480px){#deadlineFilters button{flex:auto;padding:7px 9px}}

@@ -137,3 +137,23 @@ export class Review {
     });
   }
 }
+
+// Include only retained actions from Review.view(). Missing dates and
+// unresolved owners are separate from genuine same-day assignments.
+export function deadlineGroups(actions) {
+  const buckets = new Map();
+  for (const a of actions) {
+    const owner = a.owner.owner;
+    if (!owner || !a.due?.date) continue;
+    const key = JSON.stringify([owner,a.due.date]);
+    if (!buckets.has(key)) buckets.set(key,[]);
+    buckets.get(key).push(a);
+  }
+  const shared = new Set([...buckets.values()].filter(items=>items.length>1).flat());
+  return {
+    all: actions,
+    same: actions.filter(a=>shared.has(a)),
+    undated: actions.filter(a=>!a.due?.date),
+    unassigned: actions.filter(a=>!a.owner.owner),
+  };
+}
